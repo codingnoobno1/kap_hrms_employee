@@ -1,0 +1,240 @@
+{
+  "app": "kapson-employee-flutter/kapson_flutter_app",
+  "apiHost": "Vispl.HRManagement.Api",
+  "apiPrefix": "api/mobile/v1",
+  "screens": [
+    {
+      "image": "01-menu-leave-history.png",
+      "screen": "Leave History sheet",
+      "route": "Menu sheet LeaveHistorySheet",
+      "api": ["GET api/mobile/v1/leave/requests", "GET api/mobile/v1/leave/balances"]
+    },
+    {
+      "image": "02-menu.png",
+      "screen": "Menu",
+      "route": "/menu",
+      "api": ["GET api/mobile/v1/me/app-settings"]
+    },
+    {
+      "image": "03-home.png",
+      "screen": "Home",
+      "route": "/",
+      "api": ["GET api/mobile/v1/me/summary", "GET api/mobile/v1/me/interviews"],
+      "tiles": {
+        "Salary Slip": "GET api/mobile/v1/payroll/payslips then GET api/mobile/v1/payroll/payslips/{id}",
+        "Attendance": "GET api/mobile/v1/me/kpis/attendance and GET api/mobile/v1/attendance/me",
+        "My Projects": "no API — IMobileTaskService is not ready",
+        "Tasks": "no API — IMobileTaskService is not ready",
+        "Help & Support": "local sheet, no API",
+        "Company Information": "/company local page, no API"
+      }
+    },
+    {
+      "image": "04-salary-slip.png",
+      "screen": "Salary Slip",
+      "route": "/salary-slip",
+      "api": ["GET api/mobile/v1/payroll/payslips"]
+    },
+    {
+      "image": "05-salary-current-month.png",
+      "screen": "Current month payslip",
+      "route": "/salary-slip",
+      "api": ["GET api/mobile/v1/payroll/payslips/{id}"]
+    },
+    {
+      "image": "06-salary-current-month-take-home.png",
+      "screen": "Take-home on the same payslip",
+      "route": "/salary-slip",
+      "api": ["GET api/mobile/v1/payroll/payslips/{id}"],
+      "note": "PDF download is POST payroll/payslips/{id}/ticket and returns 501. The app does not call it."
+    },
+    {
+      "image": "07-attendance.png",
+      "screen": "Attendance",
+      "route": "/attendance",
+      "api": ["GET api/mobile/v1/me/kpis/attendance", "GET api/mobile/v1/attendance/me"]
+    },
+    {
+      "image": "08-attendance-full-month.png",
+      "screen": "Full month",
+      "route": "/attendance-month",
+      "api": [
+        "GET api/mobile/v1/me/kpis/attendance",
+        "GET api/mobile/v1/attendance/me",
+        "GET api/mobile/v1/me/attendance/report",
+        "POST api/mobile/v1/me/attendance/report/email"
+      ]
+    },
+    {
+      "image": "09-company-information.png",
+      "screen": "Company Information",
+      "route": "/company",
+      "api": []
+    },
+    {
+      "image": "10-company-information-contact.png",
+      "screen": "Company contact",
+      "route": "/company",
+      "api": []
+    },
+    {
+      "image": "11-menu.png",
+      "screen": "Menu profile through gate pass",
+      "route": "/menu",
+      "api": ["GET api/mobile/v1/me/app-settings"]
+    },
+    {
+      "image": "11-menu-profile-salary-leave-gate-pass.png",
+      "screen": "Same menu",
+      "route": "/menu",
+      "api": ["GET api/mobile/v1/me/app-settings"],
+      "rows": {
+        "Employee Profile": "GET api/mobile/v1/me/summary",
+        "Employee Onboarding": "GET api/mobile/v1/me/onboarding",
+        "Salary Details": "GET api/mobile/v1/me/salary",
+        "Bank Details": "GET api/mobile/v1/me/bank-account",
+        "Apply Leave": "POST api/mobile/v1/leave/requests",
+        "Leave History": "GET api/mobile/v1/leave/requests",
+        "Apply Gate Pass": "POST api/mobile/v1/gate-passes"
+      }
+    },
+    {
+      "image": "12-employee-profile.png",
+      "screen": "Employee Profile sheet",
+      "route": "Menu sheet ProfilePage",
+      "api": ["GET api/mobile/v1/me/summary"],
+      "note": "Update Profile calls PUT api/mobile/v1/profile, which returns 501."
+    },
+    {
+      "image": "13-onboarding-personal.png",
+      "screen": "Onboarding status",
+      "route": "Menu sheet OnboardingPage",
+      "api": ["GET api/mobile/v1/me/onboarding"]
+    },
+    {
+      "image": "14-onboarding-education.png",
+      "screen": "Onboarding status",
+      "route": "Menu sheet OnboardingPage",
+      "api": ["GET api/mobile/v1/me/onboarding"]
+    },
+    {
+      "image": "15-onboarding-bank.png",
+      "screen": "Bank details, not the onboarding wizard",
+      "route": "Menu sheet BankDetailsPage",
+      "api": ["GET api/mobile/v1/me/bank-account"],
+      "note": "The recording's 9-step wizard does not submit. The app reads onboarding status and the masked bank account. It does not write bank fields."
+    },
+    {
+      "image": "16-account-drawer.png",
+      "screen": "Not mapped",
+      "route": null,
+      "api": [],
+      "note": "Side drawer over onboarding. It is not a finished screen in the employee app."
+    },
+    {
+      "image": "17-home.png",
+      "recording": "20261203-1823",
+      "screen": "Home",
+      "route": "/",
+      "api": ["GET api/mobile/v1/me/summary", "GET api/mobile/v1/me/interviews"]
+    },
+    {
+      "image": "18-employee-profile.png",
+      "recording": "20261203-1823",
+      "screen": "Employee Profile sheet",
+      "route": "Menu sheet ProfilePage",
+      "api": ["GET api/mobile/v1/me/summary", "GET api/mobile/v1/profile"],
+      "note": "Update Profile calls PUT api/mobile/v1/profile, which returns 501."
+    },
+    {
+      "image": "19-menu.png",
+      "recording": "20261203-1823",
+      "screen": "Menu",
+      "route": "/menu",
+      "api": ["GET api/mobile/v1/me/app-settings"]
+    },
+    {
+      "image": "20-salary-details.png",
+      "recording": "20261203-1823",
+      "screen": "Salary Details sheet",
+      "route": "Menu sheet SalaryPage",
+      "api": ["GET api/mobile/v1/me/salary"],
+      "note": "Grade structure. The monthly payslip is /salary-slip, from the earlier recording."
+    },
+    {
+      "image": "21-onboarding-personal.png",
+      "recording": "20261203-1823",
+      "screen": "Onboarding status",
+      "route": "Menu sheet OnboardingPage",
+      "api": ["GET api/mobile/v1/me/onboarding"],
+      "note": "The locked frame is the prototype 9-step wizard, stuck at 1/9 and 6%. The app opens onboarding status. The wizard does not submit."
+    },
+    {
+      "image": "22-onboarding-identity.png",
+      "recording": "20261203-1823",
+      "screen": "Onboarding identity fields",
+      "route": "Menu sheet OnboardingPage",
+      "api": ["GET api/mobile/v1/me/onboarding"],
+      "note": "City, state, zip, Aadhaar, PAN and UAN are on the prototype wizard only. The app does not write those fields."
+    },
+    {
+      "image": "23-apply-leave.png",
+      "recording": "20261203-1823",
+      "screen": "Apply Leave",
+      "route": "/apply-leave",
+      "api": ["GET api/mobile/v1/leave/balances", "POST api/mobile/v1/leave/requests"]
+    },
+    {
+      "image": "24-apply-gate-pass.png",
+      "recording": "20261203-1823",
+      "screen": "Apply Gate Pass",
+      "route": "/gate-passes/apply",
+      "api": ["POST api/mobile/v1/gate-passes"]
+    },
+    {
+      "image": "25-gate-pass-history.png",
+      "recording": "20261203-1823",
+      "screen": "Gate Pass History",
+      "route": "/gate-passes",
+      "api": ["GET api/mobile/v1/gate-passes/me"]
+    },
+    {
+      "image": "26-apply-miss-punch.png",
+      "recording": "20261203-1823",
+      "screen": "Apply Miss Punch",
+      "route": "/corrections/new",
+      "api": ["POST api/mobile/v1/attendance/corrections"]
+    },
+    {
+      "image": "27-on-duty-approval.png",
+      "recording": "20261203-1823",
+      "screen": "Check On Duty Approval",
+      "route": "/approvals?tab=onDuty",
+      "api": ["GET api/mobile/v1/on-duty/pending"],
+      "note": "Shown only when the signed-in person can approve on-duty requests."
+    },
+    {
+      "image": "28-miss-punch-approval.png",
+      "recording": "20261203-1823",
+      "screen": "Check Miss Punch Approval",
+      "route": "/approvals?tab=corrections",
+      "api": ["GET api/mobile/v1/attendance/corrections?awaitingMyDecisionOnly=true"],
+      "note": "The prototype sheet is empty apart from a check mark. The app lists the real pending corrections."
+    },
+    {
+      "image": "29-menu-leave.png",
+      "recording": "20261203-1823",
+      "screen": "Menu leave, gate pass and miss punch",
+      "route": "/menu",
+      "api": ["GET api/mobile/v1/me/app-settings"],
+      "rows": {
+        "Leave Pending for Approval": "GET api/mobile/v1/leave/approvals when the caller can approve",
+        "Gate Pass Pending for Approval": "GET api/mobile/v1/gate-passes/pending when the caller can approve",
+        "Apply Miss Punch": "POST api/mobile/v1/attendance/corrections",
+        "Check Miss Punch Approval": "GET api/mobile/v1/attendance/corrections?awaitingMyDecisionOnly=true when the caller can approve",
+        "Apply On Duty": "POST api/mobile/v1/on-duty",
+        "Check On Duty Approval": "GET api/mobile/v1/on-duty/pending when the caller can approve"
+      }
+    }
+  ]
+}
