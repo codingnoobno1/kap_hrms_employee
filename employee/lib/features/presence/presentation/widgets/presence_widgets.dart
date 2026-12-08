@@ -110,35 +110,66 @@ Future<String?> askReason(
   required String hint,
   required String confirmLabel,
   bool required = true,
-}) {
-  final controller = TextEditingController();
-  return showDialog<String>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setState) {
-        final text = controller.text.trim();
-        return AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: 500,
-            decoration: InputDecoration(hintText: hint),
-            onChanged: (_) => setState(() {}),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-            TextButton(
-              onPressed: required && text.isEmpty ? null : () => Navigator.pop(dialogContext, text),
-              child: Text(confirmLabel),
-            ),
-          ],
-        );
-      },
-    ),
-  ).whenComplete(controller.dispose);
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _ReasonDialog(
+        title: title,
+        hint: hint,
+        confirmLabel: confirmLabel,
+        required: required,
+      ),
+    );
+
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({
+    required this.title,
+    required this.hint,
+    required this.confirmLabel,
+    required this.required,
+  });
+
+  final String title;
+  final String hint;
+  final String confirmLabel;
+  final bool required;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _controller.text.trim();
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 4,
+        maxLength: 500,
+        decoration: InputDecoration(hintText: widget.hint),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: widget.required && text.isEmpty ? null : () => Navigator.pop(context, text),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
 }
 
 /// Shows the outcome of a write: [success] on `null`, otherwise the error.

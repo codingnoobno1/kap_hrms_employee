@@ -10,5 +10,7 @@ T? maybeBloc<T extends StateStreamableSource<Object?>>(
     return BlocProvider.of<T>(context, listen: listen);
   } on ProviderNotFoundException {
     return null;
+  } on FlutterError {
+    return null;
   }
 }

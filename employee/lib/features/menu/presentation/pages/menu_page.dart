@@ -13,9 +13,11 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/brand_app_bar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../home/presentation/cubit/work_phase_cubit.dart';
+import '../../../leave/presentation/pages/apply_leave_page.dart';
 import '../../../leave/presentation/pages/leave_page.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../presence/domain/presence_models.dart';
+import '../../../presence/presentation/pages/approvals_page.dart';
 import '../cubit/self_service_cubits.dart';
 import 'self_service_pages.dart';
 
@@ -85,8 +87,8 @@ class _MenuView extends StatelessWidget {
                   _MenuRow(
                     emoji: '📋',
                     title: 'Employee Onboarding',
-                    subtitle: boarding ? 'What you and HR still have to finish' : 'View onboarding status',
-                    onTap: () => OnboardingPage.open(context),
+                    subtitle: boarding ? 'Complete your 9-step onboarding wizard' : 'View & update onboarding profile',
+                    onTap: () => context.push(Routes.onboarding),
                   ),
                 if (!boarding && f.showSalaryDetails)
                   _MenuRow(emoji: '💰', title: 'Salary Details', subtitle: 'View salary structure and components', onTap: () => SalaryPage.open(context)),
@@ -107,14 +109,14 @@ class _MenuView extends StatelessWidget {
 
                 if (!boarding) ...[
                 const _Section('📅', 'Leave Management'),
-                _MenuRow(emoji: '✏️', title: 'Apply Leave', subtitle: 'Request a leave from work', onTap: () => context.push(Routes.applyLeave)),
+                _MenuRow(emoji: '✏️', title: 'Apply Leave', subtitle: 'Request a leave from work', onTap: () => ApplyLeavePage.open(context)),
                 _MenuRow(emoji: '📄', title: 'Leave History', subtitle: 'View your leave records', onTap: () => LeaveHistorySheet.open(context)),
                 if (rights.leave)
                   _MenuRow(
                     emoji: '⏳',
                     title: 'Leave Pending for Approval',
                     subtitle: 'Approve pending leave requests',
-                    onTap: () => context.push('${Routes.approvals}?tab=leave'),
+                    onTap: () => LeavePendingApprovalSheet.open(context),
                   ),
 
                 const _Section('🚪', 'Gate Pass'),

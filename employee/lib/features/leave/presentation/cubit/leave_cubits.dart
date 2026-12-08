@@ -138,6 +138,9 @@ class ApplyLeaveCubit extends Cubit<ApplyLeaveState> {
   /// One key per priced form, reused on retry so a dropped connection cannot book twice.
   String? _idempotencyKey;
 
+  /// Guards against stale auto-calculations completing after the user changed dates/type.
+  int _calcTicket = 0;
+
   Future<void> loadTypes() async {
     emit(const ApplyLeaveState());
     try {
@@ -150,13 +153,14 @@ class ApplyLeaveCubit extends Cubit<ApplyLeaveState> {
 
   /// The form changed: the old price no longer applies.
   void formChanged() {
-    if (state.calculation == null && state.errorMessage == null) return;
+    _calcTicket++;
+    if (state.calculation == null && state.errorMessage == null && state.status != ApplyLeaveStatus.calculating) return;
     _idempotencyKey = null;
     emit(state.copyWith(status: ApplyLeaveStatus.ready, clearCalculation: true));
   }
 
   Future<void> calculate(LeaveQuery query) async {
-    if (state.isBusy) return;
+    if (state.status == ApplyLeaveStatus.submitting) return;
     if (query.typeCode.isEmpty) {
       emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'Choose a leave type.'));
       return;
@@ -166,15 +170,15 @@ class ApplyLeaveCubit extends Cubit<ApplyLeaveState> {
       return;
     }
 
+    final ticket = ++_calcTicket;
     emit(state.copyWith(status: ApplyLeaveStatus.calculating, clearCalculation: true));
     try {
       final calculation = await _repository.calculate(query);
+      if (isClosed || ticket != _calcTicket) return;
       _idempotencyKey = ApiClient.newIdempotencyKey();
-      if (!isClosed) {
-        emit(state.copyWith(status: ApplyLeaveStatus.ready, calculation: calculation, calculatedFor: query));
-      }
+      emit(state.copyWith(status: ApplyLeaveStatus.ready, calculation: calculation, calculatedFor: query));
     } on AppException catch (error) {
-      if (!isClosed) emit(_failure(error));
+      if (!isClosed && ticket == _calcTicket) emit(_failure(error));
     }
   }
 
@@ -193,6 +197,73 @@ class ApplyLeaveCubit extends Cubit<ApplyLeaveState> {
 
     emit(state.copyWith(status: ApplyLeaveStatus.submitting));
     try {
+      await _repository.submit(
+        query: query,
+        reason: reason.trim(),
+        calculationToken: calculation.token,
+        idempotencyKey: _idempotencyKey ??= ApiClient.newIdempotencyKey(),
+      );
+      if (!isClosed) emit(state.copyWith(status: ApplyLeaveStatus.submitted));
+    } on AppException catch (error) {
+      if (!isClosed) emit(_failure(error));
+    }
+  }
+
+  /// One-tap submit matching the Kapsons Apply Leave sheet: validates every field,
+  /// automatically runs the server calculation if not yet priced for the current selection,
+  /// and submits with the signed calculation token and reusable idempotency key.
+  Future<void> submitApplication({
+    required String? typeCode,
+    required DateTime? from,
+    required DateTime? to,
+    required String reason,
+    bool firstDayHalf = false,
+    bool lastDayHalf = false,
+  }) async {
+    if (state.status == ApplyLeaveStatus.submitting) return;
+    if (typeCode == null || typeCode.isEmpty) {
+      emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'Please select a leave type.'));
+      return;
+    }
+    if (from == null) {
+      emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'Please select a From Date.'));
+      return;
+    }
+    if (to == null) {
+      emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'Please select a To Date.'));
+      return;
+    }
+    if (to.isBefore(from)) {
+      emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'To Date cannot be before From Date.'));
+      return;
+    }
+    if (reason.trim().isEmpty) {
+      emit(state.copyWith(status: ApplyLeaveStatus.failure, errorMessage: 'Please provide a reason for leave.'));
+      return;
+    }
+
+    final query = LeaveQuery(
+      typeCode: typeCode,
+      from: from,
+      to: to,
+      firstDayHalf: firstDayHalf,
+      lastDayHalf: lastDayHalf && to != from,
+    );
+
+    _calcTicket++;
+    var calculation = state.calculatedFor == query ? state.calculation : null;
+    emit(state.copyWith(status: ApplyLeaveStatus.submitting));
+    try {
+      if (calculation == null) {
+        calculation = await _repository.calculate(query);
+        _idempotencyKey = ApiClient.newIdempotencyKey();
+        if (isClosed) return;
+        emit(state.copyWith(
+          status: ApplyLeaveStatus.submitting,
+          calculation: calculation,
+          calculatedFor: query,
+        ));
+      }
       await _repository.submit(
         query: query,
         reason: reason.trim(),

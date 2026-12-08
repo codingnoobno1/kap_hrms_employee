@@ -30,7 +30,13 @@ void main() {
     setUp(() {
       cubit = _MockSignInCubit();
       when(() => cubit.state).thenReturn(const SignInState());
-      when(() => cubit.submit(userName: any(named: 'userName'), password: any(named: 'password'))).thenAnswer((_) async {});
+      when(() => cubit.submit(
+            userName: any(named: 'userName'),
+            password: any(named: 'password'),
+            tenant: any(named: 'tenant'),
+            profile: any(named: 'profile'),
+            rememberMe: any(named: 'rememberMe'),
+          )).thenAnswer((_) async {});
     });
 
     Future<void> pump(WidgetTester tester, {double textScale = 1, Brightness brightness = Brightness.light}) =>
@@ -43,24 +49,31 @@ void main() {
 
     testWidgets('submits what was typed', (tester) async {
       await pump(tester);
-      await tester.enterText(find.widgetWithText(TextField, 'Username'), 'emp1003');
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'secret');
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.enterText(find.byKey(const Key('sign_in_username')), 'emp1003');
+      await tester.enterText(find.byKey(const Key('sign_in_password')), 'secret');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Login'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Login'));
 
-      verify(() => cubit.submit(userName: 'emp1003', password: 'secret')).called(1);
+      verify(() => cubit.submit(
+            userName: 'emp1003',
+            password: 'secret',
+            tenant: 'kapson',
+            profile: 'Admin',
+            rememberMe: false,
+          )).called(1);
     });
 
     testWidgets('the password can be shown and hidden', (tester) async {
       await pump(tester);
-      expect(_obscured(tester, 'Password'), isTrue);
+      expect(tester.widget<TextField>(find.byKey(const Key('sign_in_password'))).obscureText, isTrue);
 
       await tester.tap(find.byTooltip('Show password'));
       await tester.pump();
-      expect(_obscured(tester, 'Password'), isFalse);
+      expect(tester.widget<TextField>(find.byKey(const Key('sign_in_password'))).obscureText, isFalse);
 
       await tester.tap(find.byTooltip('Hide password'));
       await tester.pump();
-      expect(_obscured(tester, 'Password'), isTrue);
+      expect(tester.widget<TextField>(find.byKey(const Key('sign_in_password'))).obscureText, isTrue);
     });
 
     testWidgets('shows the error', (tester) async {

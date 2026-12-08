@@ -180,9 +180,9 @@
     {
       "image": "23-apply-leave.png",
       "recording": "20261203-1823",
-      "screen": "Apply Leave",
-      "route": "/apply-leave",
-      "api": ["GET api/mobile/v1/leave/balances", "POST api/mobile/v1/leave/requests"]
+      "screen": "Apply Leave sheet",
+      "route": "Menu sheet ApplyLeavePage (/apply-leave)",
+      "api": ["GET api/mobile/v1/leave/balances", "POST api/mobile/v1/leave/requests/calculate", "POST api/mobile/v1/leave/requests"]
     },
     {
       "image": "24-apply-gate-pass.png",
@@ -235,6 +235,172 @@
         "Apply On Duty": "POST api/mobile/v1/on-duty",
         "Check On Duty Approval": "GET api/mobile/v1/on-duty/pending when the caller can approve"
       }
+    },
+    {
+      "image": "30-apply-leave.png",
+      "recording": "20261204-1622",
+      "screen": "Apply Leave sheet",
+      "route": "Menu sheet ApplyLeavePage (/apply-leave)",
+      "api": [
+        "GET api/mobile/v1/leave/balances",
+        "POST api/mobile/v1/leave/requests/calculate",
+        "POST api/mobile/v1/leave/requests"
+      ],
+      "note": "Leave Balance blush card with coral left accent bar, Leave Type dropdown, separate From Date and To Date pickers (dd/mm/yyyy), Reason box, and Submit Application coral button. Automatically calculates chargeable days before submit."
+    },
+    {
+      "image": "31-leave-history.png",
+      "recording": "20261204-1622",
+      "screen": "Leave History sheet",
+      "route": "Menu sheet LeaveHistorySheet",
+      "api": ["GET api/mobile/v1/leave/requests", "GET api/mobile/v1/leave/balances"],
+      "note": "Outlined cards with leave icon, bold type name, and inline 'd MMM yyyy - d MMM yyyy (N days) • Status' subtitle."
+    },
+    {
+      "image": "32-salary-details.png",
+      "recording": "20261204-1622",
+      "screen": "Salary Details sheet",
+      "route": "Menu sheet SalaryPage",
+      "api": ["GET api/mobile/v1/me/salary"]
+    },
+    {
+      "image": "33-leave-pending-approval.png",
+      "recording": "20261204-1622",
+      "screen": "Leave Pending for Approval sheet",
+      "route": "Menu sheet LeavePendingApprovalSheet (/approvals?tab=leave)",
+      "api": [
+        "GET api/mobile/v1/leave/approvals",
+        "POST api/mobile/v1/leave/requests/{id}/decision"
+      ],
+      "note": "Amber count banner, per-request cards with leave-type tinted header, Pending badge + info icon, avatar/name/designation/EMP ID, 2x2 From/To/Duration/Applied On grid, Reason box, and Approve / Disapprove / Cancel Request buttons."
+    },
+    {
+      "image": "34-login.png",
+      "recording": "20261205-1428",
+      "screen": "Unified Login",
+      "route": "/sign-in",
+      "api": ["POST api/mobile/v1/auth/token"],
+      "note": "Company, Username/Email, Password, User Profile (Admin/Employee), Remember Me. Supports staff username login and candidate temporary credentials."
+    },
+    {
+      "image": "35-hr-home.png",
+      "recording": "20261205-1428",
+      "screen": "Admin / HR Home Dashboard",
+      "route": "/",
+      "api": ["GET api/mobile/v1/recruitment/dashboard", "GET api/mobile/v1/recruitment/applications"],
+      "note": "3 KPI cards (Total Jobs, Active Jobs, Total Applicants), Interview Schedule card, and Applicants Analytics."
+    },
+    {
+      "image": "36-manage-jobs.png",
+      "recording": "20261205-1428",
+      "screen": "Manage Jobs",
+      "route": "/manage",
+      "api": ["GET api/mobile/v1/recruitment/jobs", "POST api/mobile/v1/recruitment/jobs/{id}/status"]
+    },
+    {
+      "image": "37-create-job-top.png",
+      "recording": "20261205-1428",
+      "screen": "Create New Job Opportunity (top)",
+      "route": "/manage (Create Job sheet/page)",
+      "api": ["POST api/mobile/v1/recruitment/jobs/draft", "POST api/mobile/v1/recruitment/jobs/{id}/publish"]
+    },
+    {
+      "image": "38-create-job-bottom.png",
+      "recording": "20261205-1428",
+      "screen": "Create New Job Opportunity (bottom)",
+      "route": "/manage (Create Job sheet/page)",
+      "api": ["POST api/mobile/v1/recruitment/jobs/draft", "POST api/mobile/v1/recruitment/jobs/{id}/publish"]
+    },
+    {
+      "image": "39-manage-applicants.png",
+      "recording": "20261205-1428",
+      "screen": "Manage Applicants",
+      "route": "/manage",
+      "api": ["GET api/mobile/v1/recruitment/applications", "POST api/mobile/v1/recruitment/applications/{id}/decision"]
+    },
+    {
+      "image": "40-applicant-detail.png",
+      "recording": "20261205-1428",
+      "screen": "Full Application Details",
+      "route": "/manage (sheet)",
+      "api": ["GET api/mobile/v1/recruitment/applications/{id}"]
+    },
+    {
+      "image": "41-manage-shortlisted.png",
+      "recording": "20261205-1428",
+      "screen": "Manage Shortlisted",
+      "route": "/manage",
+      "api": ["GET api/mobile/v1/recruitment/applications?stage=Shortlisted", "POST api/mobile/v1/recruitment/interviews"]
+    },
+    {
+      "image": "42-hr-drawer.png",
+      "recording": "20261205-1435",
+      "screen": "Admin Navigation Drawer",
+      "route": "AppShell drawer",
+      "api": []
+    },
+    {
+      "image": "43-onboarding-step1-personal.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 1 — Personal Info",
+      "route": "/onboarding",
+      "api": ["GET api/candidate/v1/me", "POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "44-onboarding-step2-employment.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 2 — Employment",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "45-onboarding-step3-education.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 3 — Education",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "46-onboarding-step4-experience.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 4 — Experience",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "47-onboarding-step5-bank.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 5 — Bank Details",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "48-onboarding-step6-emergency.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 6 — Emergency Contact",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
+    },
+    {
+      "image": "49-onboarding-step7-edudocs.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 7 — Edu Docs",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/documents/{categoryCode}"]
+    },
+    {
+      "image": "50-onboarding-step8-docs.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 8 — Docs",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/documents/{categoryCode}"]
+    },
+    {
+      "image": "51-onboarding-step9-agreement.png",
+      "recording": "20261205-1435",
+      "screen": "Employee Onboarding Step 9 — Agreements",
+      "route": "/onboarding",
+      "api": ["POST api/candidate/v1/onboarding/{id}/tasks/{taskId}/form"]
     }
   ]
 }

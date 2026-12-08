@@ -1,5 +1,4 @@
-import 'package:kapson_hrms/core/bloc/maybe_bloc.dart';
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,7 +7,7 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
-import '../../home/presentation/cubit/work_phase_cubit.dart';
+import '../../manage/presentation/pages/create_job_page.dart';
 
 /// The "+" in the bottom bar: the actions people take most, one tap away (as the MAUI
 /// app's quick-actions sheet).
@@ -25,29 +24,37 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final isHr = context.read<AuthBloc>().state.session?.isHr ?? false;
-    final boarding = !isHr && (maybeBloc<WorkPhaseCubit>(context)?.state.isBoarding ?? false);
-    if (boarding) {
-      final lens = maybeBloc<BoardingLensCubit>(context);
-      void focus(BoardingLens next) {
-        final router = GoRouter.of(context);
-        lens?.show(next);
-        Navigator.of(context).pop();
-        router.go(Routes.home);
-      }
-
+    if (isHr) {
       return _ActionGrid(actions: [
-        ('📋', 'Your tasks', 'What you still have to finish', palette.accent, () => focus(BoardingLens.yours)),
-        ('🏢', 'With HR', 'What HR still has to finish', palette.kpiAt(1), () => focus(BoardingLens.withHr)),
+        ('ðŸ“', 'Create Job Opening', 'Publish live to Careers page', palette.accent, () {
+          Navigator.of(context).pop();
+          CreateJobPage.open(context);
+        }),
+        ('ðŸ‘¥', 'Manage Applicants', 'Review, shortlist or reject', palette.kpiAt(1), () {
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          router.go(Routes.manage);
+        }),
+        ('ðŸ—“ï¸', 'Interview Status', 'Track scheduled interviews', palette.kpiAt(2), () {
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          router.go(Routes.interviews);
+        }),
+        ('ðŸ–ï¸', 'Employee Self-Service', 'Leave, attendance & approvals', palette.kpiAt(3), () {
+          final router = GoRouter.of(context);
+          Navigator.of(context).pop();
+          router.go(Routes.menu);
+        }),
       ]);
     }
 
     final actions = <(String, String, String, Color, void Function(GoRouter))>[
-      ('⏱️', 'Punch in / out', 'Record your attendance now', palette.kpiAt(0), (r) => r.go(Routes.attendance)),
-      ('📝', 'Apply Leave', 'Request time off', palette.kpiAt(1), (r) => r.push(Routes.applyLeave)),
-      ('🚪', 'Apply Gate Pass', 'Early exit or late entry', palette.kpiAt(3), (r) => r.push(Routes.applyGatePass)),
-      ('🛠️', 'Attendance correction', 'Fix a missed punch', palette.kpiAt(2), (r) => r.push(Routes.requestCorrection)),
-      ('🚶', 'Going out', "Stepping out? Tell HR, then tap I'm back", palette.info, (r) => r.push(Routes.goingOut)),
-      ('📌', 'Apply On Duty', 'Working away from your usual location', palette.accent, (r) => r.push(Routes.applyOnDuty)),
+      ('â±ï¸', 'Punch in / out', 'Record your attendance now', palette.kpiAt(0), (r) => r.go(Routes.attendance)),
+      ('ðŸ“', 'Apply Leave', 'Request time off', palette.kpiAt(1), (r) => r.push(Routes.applyLeave)),
+      ('ðŸšª', 'Apply Gate Pass', 'Early exit or late entry', palette.kpiAt(3), (r) => r.push(Routes.applyGatePass)),
+      ('ðŸ› ï¸', 'Attendance correction', 'Fix a missed punch', palette.kpiAt(2), (r) => r.push(Routes.requestCorrection)),
+      ('ðŸš¶', 'Going out', "Stepping out? Tell HR, then tap I'm back", palette.info, (r) => r.push(Routes.goingOut)),
+      ('ðŸ“Œ', 'Apply On Duty', 'Working away from your usual location', palette.accent, (r) => r.push(Routes.applyOnDuty)),
     ];
 
     return _ActionGrid(

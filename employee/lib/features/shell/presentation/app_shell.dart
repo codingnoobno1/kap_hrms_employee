@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../home/presentation/cubit/work_phase_cubit.dart';
 import '../../notifications/presentation/cubit/notifications_cubit.dart';
+import 'hr_drawer.dart';
 import 'quick_actions.dart';
 
 /// Branch order in the shell route. The bar shows a subset depending on the user.
@@ -33,8 +34,6 @@ class _Destination {
 const _home = _Destination(ShellBranch.home, 'Home', Icons.home_outlined, Icons.home_outlined);
 const _leave = _Destination(ShellBranch.leave, 'Leave', Icons.event_note_outlined, Icons.event_note_outlined);
 const _attendance = _Destination(ShellBranch.attendance, 'Attendance', Icons.badge_outlined, Icons.badge_outlined);
-const _yours = _Destination(ShellBranch.home, 'Yours', Icons.checklist_outlined, Icons.checklist_outlined);
-const _withHr = _Destination(ShellBranch.home, 'With HR', Icons.apartment_outlined, Icons.apartment_outlined);
 const _menu = _Destination(ShellBranch.menu, 'Menu', Icons.menu_rounded, Icons.menu_rounded);
 const _manage = _Destination(ShellBranch.manage, 'Manage', Icons.grid_view_outlined, Icons.grid_view_outlined);
 const _interviews = _Destination(ShellBranch.interviews, 'Interviews', Icons.groups_outlined, Icons.groups_outlined);
@@ -51,17 +50,16 @@ abstract final class _Bar {
   static const inactiveLight = Color(0xFF6B6B6B);
 }
 
-List<_Destination> _tabs({required bool isHr, bool boarding = false}) {
+List<_Destination> _tabs({required bool isHr}) {
   if (isHr) return const [_home, _manage, _interviews, _menu];
-  if (boarding) return const [_home, _yours, _withHr, _menu];
   return const [_home, _leave, _attendance, _menu];
 }
 
 /// At work: Home · Leave · Attendance · Menu.
-/// Still joining: Home · Yours · With HR · Menu, all on the home branch except Menu.
 /// HR (`RECRUITMENT.VIEW`): Home · Manage · Interviews · Menu.
-List<int> destinationsFor({required bool isHr, bool boarding = false}) =>
-    [for (final tab in _tabs(isHr: isHr, boarding: boarding)) tab.branch];
+/// Candidates / pre-joining users: full-screen 9-step OnboardingWizardPage without bottom tabs.
+List<int> destinationsFor({required bool isHr}) =>
+    [for (final tab in _tabs(isHr: isHr)) tab.branch];
 
 /// The bottom navigation around the tab branches.
 class AppShell extends StatefulWidget {
@@ -74,7 +72,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  final _lens = BoardingLensCubit();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -83,68 +81,46 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
-  void dispose() {
-    _lens.close();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isHr = context.select((AuthBloc bloc) => bloc.state.session?.isHr ?? false);
-    final boarding = !isHr && (maybeBloc<WorkPhaseCubit>(context, listen: true)?.state.isBoarding ?? false);
-    return BlocProvider.value(
-      value: _lens,
-      child: BlocBuilder<BoardingLensCubit, BoardingLens>(
-        bloc: _lens,
-        builder: (context, lens) {
-          final destinations = _tabs(isHr: isHr, boarding: boarding);
-          final current = widget.navigationShell.currentIndex;
-          var selected = destinations.indexWhere((d) => d.branch == current);
-          if (boarding) {
-            selected = current == ShellBranch.menu
-                ? 3
-                : switch (lens) {
-                    BoardingLens.overview => 0,
-                    BoardingLens.yours => 1,
-                    BoardingLens.withHr => 2,
-                  };
-          } else if (selected < 0) {
-            // An HR user on Leave/Attendance (opened from Menu): keep Menu highlighted.
-            selected = destinations.length - 1;
-          }
+    final session = context.select((AuthBloc bloc) => bloc.state.session);
+    final isCandidate = session?.isCandidate ?? false;
+    final isHr = session?.isHr ?? false;
+    final boarding = !isHr && !isCandidate && (maybeBloc<WorkPhaseCubit>(context, listen: true)?.state.isBoarding ?? false);
 
-          void select(int index) {
-            if (boarding) {
-              switch (index) {
-                case 1:
-                  _lens.show(BoardingLens.yours);
-                  widget.navigationShell.goBranch(ShellBranch.home);
-                case 2:
-                  _lens.show(BoardingLens.withHr);
-                  widget.navigationShell.goBranch(ShellBranch.home);
-                case 3:
-                  widget.navigationShell.goBranch(ShellBranch.menu, initialLocation: current == ShellBranch.menu);
-                default:
-                  _lens.show(BoardingLens.overview);
-                  widget.navigationShell.goBranch(ShellBranch.home, initialLocation: current == ShellBranch.home);
-              }
-              return;
-            }
-            final branch = destinations[index].branch;
-            // Re-tapping the current tab returns it to its first page.
-            widget.navigationShell.goBranch(branch, initialLocation: branch == current);
-          }
+    if (isCandidate || boarding) {
+      return Scaffold(body: widget.navigationShell);
+    }
 
-          return Scaffold(
-            body: widget.navigationShell,
-            bottomNavigationBar: _EmployeeTabBar(
-              destinations: destinations,
-              selected: selected,
-              onSelect: select,
-              onQuickActions: () => showQuickActions(context),
-            ),
-          );
-        },
+    final destinations = _tabs(isHr: isHr);
+    final current = widget.navigationShell.currentIndex;
+    var selected = destinations.indexWhere((d) => d.branch == current);
+    if (selected < 0) {
+      // An HR user on Leave/Attendance (opened from Menu): keep Menu highlighted.
+      selected = destinations.length - 1;
+    }
+
+    void select(int index) {
+      final branch = destinations[index].branch;
+      if (isHr && branch == ShellBranch.menu) {
+        _scaffoldKey.currentState?.openDrawer();
+        return;
+      }
+      // Re-tapping the current tab returns it to its first page.
+      widget.navigationShell.goBranch(branch, initialLocation: branch == current);
+    }
+
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: isHr
+          ? HrDrawer(onHome: () => widget.navigationShell.goBranch(ShellBranch.home, initialLocation: true))
+          : null,
+      body: widget.navigationShell,
+      bottomNavigationBar: _EmployeeTabBar(
+        destinations: destinations,
+        selected: selected,
+        onSelect: select,
+        onQuickActions: () => showQuickActions(context),
+        centerIcon: isHr ? Icons.person_search_rounded : Icons.add_rounded,
       ),
     );
   }
@@ -159,12 +135,14 @@ class _EmployeeTabBar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onQuickActions,
+    this.centerIcon = Icons.add_rounded,
   });
 
   final List<_Destination> destinations;
   final int selected;
   final ValueChanged<int> onSelect;
   final VoidCallback onQuickActions;
+  final IconData centerIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -274,9 +252,9 @@ class _EmployeeTabBar extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: onQuickActions,
-                      child: const Tooltip(
+                      child: Tooltip(
                         message: 'Quick actions',
-                        child: Center(child: Icon(Icons.add_rounded, color: Colors.white, size: 32)),
+                        child: Center(child: Icon(centerIcon, color: Colors.white, size: 30)),
                       ),
                     ),
                   ),

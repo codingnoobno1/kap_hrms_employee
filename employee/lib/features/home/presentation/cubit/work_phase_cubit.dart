@@ -37,12 +37,3 @@ class WorkPhaseCubit extends Cubit<WorkPhase> {
 
   void reset() => emit(const WorkPhase());
 }
-
-enum BoardingLens { overview, yours, withHr }
-
-/// Which slice of the joining home is selected. The work home ignores it.
-class BoardingLensCubit extends Cubit<BoardingLens> {
-  BoardingLensCubit() : super(BoardingLens.overview);
-
-  void show(BoardingLens lens) => emit(lens);
-}

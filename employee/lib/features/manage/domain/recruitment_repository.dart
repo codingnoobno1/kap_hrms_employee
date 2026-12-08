@@ -1,16 +1,31 @@
 import 'recruitment_models.dart';
 
 abstract class RecruitmentRepository {
-  /// `GET recruitment/dashboard`
+  /// Builds the live Admin Home Dashboard (KPI tiles, upcoming interviews, job-title & stage analytics).
   Future<RecruitmentDashboard> getDashboard();
 
   /// `GET recruitment/jobs?pageSize=50`
   Future<List<JobItem>> getJobs();
 
+  /// `GET recruitment/jobs/{id}`
+  Future<JobDetail> getJob(int id);
+
+  /// `POST recruitment/jobs/draft` — creates and (when Active) publishes a job opening to Careers.
+  Future<CreateJobResult> createJob(CreateJobInput input);
+
+  /// `POST recruitment/jobs/{id}/status` — toggles Active / Inactive status.
+  Future<void> changeJobStatus(int id, String status, {String? comment});
+
   /// `GET recruitment/applications?pageSize=50&stage=`
   Future<List<ApplicationItem>> getApplications({String? stage});
 
-  /// `GET recruitment/applications/{id}` for its row version, then
-  /// `POST recruitment/applications/{id}/decision`.
-  Future<void> decide(String applicationId, ApplicationDecision decision, String reason);
+  /// `GET recruitment/applications/{id}`
+  Future<ApplicationDetail> getApplication(String id);
+
+  /// `POST recruitment/applications/{id}/decision`
+  /// When shortlisting, starts candidate onboarding and returns temporary credentials in [DecisionResult.credentials].
+  Future<DecisionResult> decide(String applicationId, ApplicationDecision decision, String reason);
+
+  /// `POST recruitment/interviews`
+  Future<void> scheduleInterview(InterviewInvite invite, {String? idempotencyKey});
 }

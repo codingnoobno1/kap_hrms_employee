@@ -32,9 +32,14 @@ class AuthSession extends Equatable {
   bool hasPermission(String permission) =>
       permissions.any((p) => p.toUpperCase() == permission.toUpperCase());
 
-  /// HR users get Manage and Interview Status instead of Leave and Attendance, as in the
-  /// MAUI employee app (which keys this on `RECRUITMENT.VIEW`).
-  bool get isHr => hasPermission('RECRUITMENT.VIEW');
+  /// HR / Admin users get the recruitment Home dashboard, Manage (Jobs / Applicants / Shortlisted),
+  /// Interview Status and Admin Drawer.
+  bool get isHr =>
+      hasPermission('RECRUITMENT.VIEW') || portal.toLowerCase() == 'hr';
+
+  /// Shortlisted candidates logging in with their temporary onboarding ID / email start directly
+  /// on the 9-step Employee Onboarding wizard.
+  bool get isCandidate => portal.toLowerCase() == 'candidate';
 
   Map<String, dynamic> toJson() => {
         'userName': userName,

@@ -25,6 +25,8 @@ import '../../features/menu/data/self_service_repository_impl.dart';
 import '../../features/menu/domain/self_service_repository.dart';
 import '../../features/notifications/data/notifications_repository_impl.dart';
 import '../../features/notifications/domain/notifications_repository.dart';
+import '../../features/onboarding/data/candidate_onboarding_repository_impl.dart';
+import '../../features/onboarding/domain/candidate_onboarding_repository.dart';
 import '../../features/presence/data/presence_repository_impl.dart';
 import '../../features/presence/domain/presence_repository.dart';
 import '../config/app_config.dart';
@@ -106,6 +108,7 @@ void configureDependencies({AppConfig? config}) {
     ..registerLazySingleton<AttendanceRepository>(() => AttendanceRepositoryImpl(sl(), sl()))
     ..registerLazySingleton<LeaveRepository>(() => LeaveRepositoryImpl(sl()))
     ..registerLazySingleton<NotificationsRepository>(() => NotificationsRepositoryImpl(sl()))
+    ..registerLazySingleton<CandidateOnboardingRepository>(() => CandidateOnboardingRepositoryImpl(sl()))
     ..registerLazySingleton<SelfServiceRepository>(() => SelfServiceRepositoryImpl(sl()))
     ..registerLazySingleton<RecruitmentRepository>(() => RecruitmentRepositoryImpl(sl()))
     ..registerLazySingleton<InterviewsRepository>(() => InterviewsRepositoryImpl(sl()))

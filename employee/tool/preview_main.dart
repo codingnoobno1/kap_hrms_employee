@@ -6,6 +6,7 @@
 //
 // Not part of the shipped app: nothing in lib/ imports it.
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +38,8 @@ import 'package:kapson_hrms/features/menu/domain/self_service_models.dart';
 import 'package:kapson_hrms/features/menu/domain/self_service_repository.dart';
 import 'package:kapson_hrms/features/notifications/domain/notification_models.dart';
 import 'package:kapson_hrms/features/notifications/domain/notifications_repository.dart';
+import 'package:kapson_hrms/features/onboarding/domain/candidate_onboarding_repository.dart';
+import 'package:kapson_hrms/features/onboarding/domain/onboarding_wizard_models.dart';
 import 'package:kapson_hrms/features/presence/domain/presence_models.dart';
 import 'package:kapson_hrms/features/presence/domain/presence_repository.dart';
 
@@ -67,6 +70,7 @@ void registerPreviewDependencies() {
     ..registerLazySingleton<AttendanceRepository>(_FakeAttendance.new)
     ..registerLazySingleton<LeaveRepository>(_FakeLeave.new)
     ..registerLazySingleton<NotificationsRepository>(_FakeNotifications.new)
+    ..registerLazySingleton<CandidateOnboardingRepository>(_FakeCandidateOnboarding.new)
     ..registerLazySingleton<SelfServiceRepository>(_FakeSelfService.new)
     ..registerLazySingleton<RecruitmentRepository>(_FakeRecruitment.new)
     ..registerLazySingleton<InterviewsRepository>(_FakeInterviews.new)
@@ -136,7 +140,7 @@ class _FakeAuth implements AuthRepository {
   Future<AuthSession?> restoreSession() async => _current = const bool.fromEnvironment('PREVIEW_SIGNED_OUT') ? null : _session;
 
   @override
-  Future<AuthSession> signIn({required String userName, required String password}) async {
+  Future<AuthSession> signIn({required String userName, required String password, String? tenant}) async {
     await Future<void>.delayed(_delay);
     _current = _session;
     _changes.add(_current);
@@ -566,36 +570,109 @@ class _FakePresence implements PresenceRepository {
 
 class _FakeRecruitment implements RecruitmentRepository {
   @override
-  Future<RecruitmentDashboard> getDashboard() async => const RecruitmentDashboard(kpis: [
-        Kpi(key: 'open-jobs', title: 'Open Jobs', value: '4'),
-        Kpi(key: 'applications', title: 'Applications', value: '37'),
-        Kpi(key: 'interviews', title: 'Interviews This Week', value: '6'),
-        Kpi(key: 'hired', title: 'Hired This Month', value: '2'),
-      ]);
+  Future<RecruitmentDashboard> getDashboard() async => RecruitmentDashboard(
+        kpis: const [
+          Kpi(key: 'total-jobs', title: 'Total Jobs', value: '3'),
+          Kpi(key: 'active-jobs', title: 'Active Jobs', value: '2'),
+          Kpi(key: 'total-applicants', title: 'Total Applicants', value: '3'),
+        ],
+        upcomingInterviews: _interviews,
+        byJobTitle: const [CountRow('Store Manager', 2), CountRow('Sales Executive', 1)],
+        byStage: const [CountRow('Applied', 2), CountRow('Shortlisted', 1)],
+      );
 
   @override
   Future<List<JobItem>> getJobs() async {
     await Future<void>.delayed(_delay);
     return [
-      JobItem(id: 1, title: 'Store Manager', department: 'Retail', location: 'Mumbai', employmentType: 'Full time', workMode: 'On site', status: 'Published', expiresOn: _day(-20), salaryRange: '₹6–8 LPA', updatedAt: _day(2)),
-      JobItem(id: 2, title: 'Sales Executive', department: 'Retail', location: 'Pune', employmentType: 'Full time', workMode: 'On site', status: 'Published', expiresOn: _day(-12), salaryRange: '₹3–4 LPA', updatedAt: _day(4)),
-      JobItem(id: 3, title: 'Visual Merchandiser', department: 'Design', location: 'Delhi', employmentType: 'Contract', workMode: 'Hybrid', status: 'Draft', updatedAt: _day(9)),
+      JobItem(id: 1, title: 'Store Manager', department: 'Retail', location: 'Mumbai', employmentType: 'Full time', workMode: 'On site', experience: '5-8 years', status: 'Active', isPublished: true, expiresOn: _day(-20), salaryRange: '₹6–8 LPA', updatedAt: _day(2)),
+      JobItem(id: 2, title: 'Sales Executive', department: 'Retail', location: 'Pune', employmentType: 'Full time', workMode: 'On site', experience: '2-4 years', status: 'Active', isPublished: true, expiresOn: _day(-12), salaryRange: '₹3–4 LPA', updatedAt: _day(4)),
+      JobItem(id: 3, title: 'Visual Merchandiser', department: 'Design', location: 'Delhi', employmentType: 'Contract', workMode: 'Hybrid', experience: '3-5 years', status: 'Draft', updatedAt: _day(9)),
     ];
   }
+
+  @override
+  Future<JobDetail> getJob(int id) async => JobDetail(
+        job: (await getJobs()).firstWhere((j) => j.id == id, orElse: () => const JobItem(id: 1, title: 'Store Manager')),
+        responsibilities: const ['Lead retail store team', 'Achieve monthly targets'],
+        requirements: const ['Bachelor degree', '3+ years retail management'],
+      );
+
+  @override
+  Future<CreateJobResult> createJob(CreateJobInput input) async =>
+      CreateJobResult(id: '99', status: input.status, slug: 'new-job', isPublished: input.status == 'Active');
+
+  @override
+  Future<void> changeJobStatus(int id, String status, {String? comment}) async {}
 
   @override
   Future<List<ApplicationItem>> getApplications({String? stage}) async {
     await Future<void>.delayed(_delay);
     final all = [
-      ApplicationItem(id: '1', candidate: const PersonRef(id: 'c1', displayName: 'Rajesh Kumar'), jobTitle: 'Store Manager', stage: const StatusInfo(code: 'Shortlisted', name: 'Shortlisted', tone: 'success'), appliedAt: _day(6), rating: 4.5),
-      ApplicationItem(id: '2', candidate: const PersonRef(id: 'c2', displayName: 'Amit Patel'), jobTitle: 'Sales Executive', stage: const StatusInfo(code: 'Applied', name: 'Applied', tone: 'info'), appliedAt: _day(2)),
-      ApplicationItem(id: '3', candidate: const PersonRef(id: 'c3', displayName: 'Sneha Iyer'), jobTitle: 'Visual Merchandiser', stage: const StatusInfo(code: 'Screening', name: 'Screening', tone: 'warning'), appliedAt: _day(3)),
+      ApplicationItem(id: '1', candidate: const PersonRef(id: 'c1', displayName: 'Rajesh Kumar'), jobTitle: 'Store Manager', email: 'rajesh@example.com', phone: '+91 9876543210', stage: const StatusInfo(code: 'Shortlisted', name: 'Shortlisted', tone: 'success'), appliedAt: _day(6), rating: 4.5),
+      ApplicationItem(id: '2', candidate: const PersonRef(id: 'c2', displayName: 'Amit Patel'), jobTitle: 'Sales Executive', email: 'amit@example.com', phone: '+91 9876543211', stage: const StatusInfo(code: 'Applied', name: 'Applied', tone: 'info'), appliedAt: _day(2)),
+      ApplicationItem(id: '3', candidate: const PersonRef(id: 'c3', displayName: 'Sneha Iyer'), jobTitle: 'Visual Merchandiser', email: 'sneha@example.com', phone: '+91 9876543212', stage: const StatusInfo(code: 'Screening', name: 'Screening', tone: 'warning'), appliedAt: _day(3)),
     ];
     return stage == null ? all : all.where((a) => a.stage.code == stage).toList();
   }
 
   @override
-  Future<void> decide(String applicationId, ApplicationDecision decision, String reason) => Future<void>.delayed(_delay);
+  Future<ApplicationDetail> getApplication(String id) async {
+    final items = await getApplications();
+    return ApplicationDetail(summary: items.firstWhere((a) => a.id == id, orElse: () => items.first));
+  }
+
+  @override
+  Future<DecisionResult> decide(String applicationId, ApplicationDecision decision, String reason) async {
+    await Future<void>.delayed(_delay);
+    if (decision == ApplicationDecision.shortlist) {
+      return const DecisionResult(
+        status: 'Shortlisted',
+        message: 'Shortlisted and temporary credentials issued.',
+        credentials: OnboardingCredentials(
+          candidateName: 'Amit Patel',
+          loginId: 'KAP-ONB-0002',
+          email: 'amit@example.com',
+          temporaryPassword: 'Kapsons#1234',
+          downloadUrl: 'https://app-kapson-dev-um4u7q.azurewebsites.net/download',
+        ),
+      );
+    }
+    return const DecisionResult(status: 'Rejected', message: 'Applicant rejected.');
+  }
+
+  @override
+  Future<void> scheduleInterview(InterviewInvite invite, {String? idempotencyKey}) async {}
+}
+
+class _FakeCandidateOnboarding implements CandidateOnboardingRepository {
+  @override
+  Future<CandidateOnboardingData> load() async => const CandidateOnboardingData(
+        onboardingId: 1,
+        candidateName: 'Amit Patel',
+        email: 'amit@example.com',
+        jobTitle: 'Sales Executive',
+        stage: 'InProgress',
+        completionPercent: 12,
+        tasks: [
+          CandidateTaskDto(id: 1, code: 'PERSONAL_DETAILS', title: 'Personal Details'),
+          CandidateTaskDto(id: 2, code: 'EDUCATION_HISTORY', title: 'Education History'),
+          CandidateTaskDto(id: 3, code: 'PREVIOUS_EMPLOYMENT', title: 'Previous Employment'),
+          CandidateTaskDto(id: 4, code: 'BANK_ACCOUNT', title: 'Bank Details'),
+          CandidateTaskDto(id: 5, code: 'ADDRESS_EMERGENCY', title: 'Emergency Contact'),
+        ],
+      );
+
+  @override
+  Future<void> submitForm({required int onboardingId, required int taskId, required Map<String, String> values}) async {}
+
+  @override
+  Future<void> uploadDocument({
+    required int onboardingId,
+    required String categoryCode,
+    required String fileName,
+    required Uint8List bytes,
+  }) async {}
 }
 
 class _FakeInterviews implements InterviewsRepository {

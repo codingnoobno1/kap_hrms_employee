@@ -18,23 +18,33 @@ import '../../../../core/widgets/kpi_tile.dart';
 import '../../../../core/widgets/load_state_view.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../manage/presentation/pages/hr_dashboard_page.dart';
 import '../../../notifications/presentation/cubit/notifications_cubit.dart';
 import '../../../notifications/presentation/pages/notifications_page.dart';
+import '../../../onboarding/presentation/pages/onboarding_wizard_page.dart';
 import '../../domain/home_models.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/work_phase_cubit.dart';
 import '../widgets/identity_card.dart';
 import '../widgets/interview_tile.dart';
-import 'boarding_home.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-        create: (_) => HomeCubit(sl())..load(),
-        child: const _HomeView(),
-      );
+  Widget build(BuildContext context) {
+    final session = context.select((AuthBloc bloc) => bloc.state.session);
+    if (session?.isCandidate ?? false) {
+      return const OnboardingWizardPage();
+    }
+    if (session?.isHr ?? false) {
+      return const HrDashboardPage();
+    }
+    return BlocProvider(
+      create: (_) => HomeCubit(sl())..load(),
+      child: const _HomeView(),
+    );
+  }
 }
 
 class _HomeView extends StatelessWidget {
@@ -56,7 +66,10 @@ class _HomeView extends StatelessWidget {
     final phase = maybeBloc<WorkPhaseCubit>(context, listen: true)?.state;
     final boarding = !isHr && (phase?.isBoarding ?? false);
     final waiting = phase != null && !phase.ready;
-    final lens = maybeBloc<BoardingLensCubit>(context, listen: true)?.state ?? BoardingLens.overview;
+
+    if (boarding) {
+      return const OnboardingWizardPage();
+    }
 
     return Scaffold(
       appBar: const BrandAppBar(actions: [SearchButton(), NotificationBell()]),
@@ -70,9 +83,8 @@ class _HomeView extends StatelessWidget {
           builder: (context, data) => [
             if (waiting) const SkeletonDashboard(),
             if (!waiting) IdentityCardView(identity: data.summary.identity),
-            if (!waiting && boarding && phase != null) BoardingHome(onboarding: phase.onboarding, lens: lens),
-            if (waiting || boarding) const SizedBox.shrink() else const SizedBox(height: AppSpacing.lg),
-            if (waiting || boarding)
+            if (waiting) const SizedBox.shrink() else const SizedBox(height: AppSpacing.lg),
+            if (waiting)
               const SizedBox.shrink()
             else if (data.summary.kpis.isEmpty)
               const AppCard(
@@ -93,8 +105,8 @@ class _HomeView extends StatelessWidget {
                         : () => context.go(_routeForKpi(kpi.key, isHr)!),
                   ),
               ]),
-            if (!waiting && !boarding && (data.schedule?.isVisible ?? false)) _InterviewSchedule(schedule: data.schedule!),
-            if (!waiting && !boarding) ...[
+            if (!waiting && (data.schedule?.isVisible ?? false)) _InterviewSchedule(schedule: data.schedule!),
+            if (!waiting) ...[
               const SizedBox(height: AppSpacing.xl),
               const _ServiceSections(),
             ],

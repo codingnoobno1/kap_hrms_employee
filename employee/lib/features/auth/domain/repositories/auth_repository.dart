@@ -12,7 +12,11 @@ abstract class AuthRepository {
   /// Returns `null` when there is no usable session.
   Future<AuthSession?> restoreSession();
 
-  Future<AuthSession> signIn({required String userName, required String password});
+  Future<AuthSession> signIn({
+    required String userName,
+    required String password,
+    String? tenant,
+  });
 
   /// Changes the password and returns the session that results (with
   /// `mustChangePassword` cleared).

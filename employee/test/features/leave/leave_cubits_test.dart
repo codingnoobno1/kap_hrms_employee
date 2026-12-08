@@ -146,5 +146,76 @@ void main() {
         expect(cubit.state.errors, ['No balance left.']);
       },
     );
+
+    blocTest<ApplyLeaveCubit, ApplyLeaveState>(
+      'submitApplication validates missing fields before calling server',
+      build: () => ApplyLeaveCubit(repository),
+      seed: () => const ApplyLeaveState(status: ApplyLeaveStatus.ready, types: balances),
+      act: (cubit) => cubit.submitApplication(typeCode: null, from: null, to: null, reason: ''),
+      verify: (cubit) {
+        expect(cubit.state.status, ApplyLeaveStatus.failure);
+        expect(cubit.state.errorMessage, 'Please select a leave type.');
+        verifyNever(() => repository.calculate(any()));
+      },
+    );
+
+    blocTest<ApplyLeaveCubit, ApplyLeaveState>(
+      'submitApplication auto-calculates and submits when not yet priced',
+      setUp: () {
+        when(() => repository.calculate(query)).thenAnswer((_) async => calculation);
+        when(() => repository.submit(
+              query: query,
+              reason: 'Family function',
+              calculationToken: 'tok',
+              idempotencyKey: any(named: 'idempotencyKey'),
+            )).thenAnswer((_) async {});
+      },
+      build: () => ApplyLeaveCubit(repository),
+      seed: () => const ApplyLeaveState(status: ApplyLeaveStatus.ready, types: balances),
+      act: (cubit) => cubit.submitApplication(
+        typeCode: 'CL',
+        from: query.from,
+        to: query.to,
+        reason: ' Family function ',
+      ),
+      verify: (cubit) {
+        expect(cubit.state.status, ApplyLeaveStatus.submitted);
+        verify(() => repository.calculate(query)).called(1);
+        verify(() => repository.submit(
+              query: query,
+              reason: 'Family function',
+              calculationToken: 'tok',
+              idempotencyKey: any(named: 'idempotencyKey'),
+            )).called(1);
+      },
+    );
+
+    blocTest<ApplyLeaveCubit, ApplyLeaveState>(
+      'submitApplication reuses existing calculation for identical query',
+      setUp: () {
+        when(() => repository.calculate(query)).thenAnswer((_) async => calculation);
+        when(() => repository.submit(
+              query: query,
+              reason: 'Wedding',
+              calculationToken: 'tok',
+              idempotencyKey: any(named: 'idempotencyKey'),
+            )).thenAnswer((_) async {});
+      },
+      build: () => ApplyLeaveCubit(repository),
+      seed: () => const ApplyLeaveState(status: ApplyLeaveStatus.ready, types: balances),
+      act: (cubit) async {
+        await cubit.calculate(query);
+        await cubit.submitApplication(
+          typeCode: 'CL',
+          from: query.from,
+          to: query.to,
+          reason: 'Wedding',
+        );
+      },
+      verify: (cubit) {
+        expect(cubit.state.status, ApplyLeaveStatus.submitted);
+        verify(() => repository.calculate(query)).called(1);
+      },
+    );
   });
 }

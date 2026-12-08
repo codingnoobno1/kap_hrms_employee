@@ -52,7 +52,9 @@ class _KapsonAppState extends State<KapsonApp> {
               _unreadCubit.set(0);
               _phaseCubit.reset();
             } else if (state.status == AuthStatus.authenticated) {
-              _phaseCubit.load();
+              if (!(state.session?.isCandidate ?? false)) {
+                _phaseCubit.load();
+              }
             }
           },
           child: BlocBuilder<ThemeCubit, ThemeSettings>(

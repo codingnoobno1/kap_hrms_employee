@@ -60,6 +60,17 @@ class ApiClient {
             options: Options(headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()}),
           )));
 
+  /// POST multipart/form-data (e.g. candidate onboarding document uploads).
+  Future<JsonReader> postMultipart(String path, FormData data, {String? idempotencyKey}) async =>
+      JsonReader(await _send(() => _dio.post<Object?>(
+            path,
+            data: data,
+            options: Options(
+              contentType: Headers.multipartFormDataContentType,
+              headers: {'Idempotency-Key': idempotencyKey ?? newIdempotencyKey()},
+            ),
+          )));
+
   /// PUT (a full replace of the caller's own resource).
   Future<JsonReader> put(String path, {Object? body}) async => JsonReader(await _send(() => _dio.put<Object?>(
         path,

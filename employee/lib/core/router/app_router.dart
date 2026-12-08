@@ -16,10 +16,12 @@ import '../../features/home/presentation/pages/home_page.dart';
 import '../../features/interviews/presentation/pages/interviews_page.dart';
 import '../../features/leave/presentation/pages/apply_leave_page.dart';
 import '../../features/leave/presentation/pages/leave_page.dart';
+import '../../features/manage/presentation/pages/applicant_filter_page.dart';
 import '../../features/manage/presentation/pages/manage_page.dart';
 import '../../features/menu/presentation/pages/menu_page.dart';
 import '../../features/menu/presentation/pages/self_service_pages.dart';
 import '../../features/notifications/presentation/pages/notifications_page.dart';
+import '../../features/onboarding/presentation/pages/onboarding_wizard_page.dart';
 import '../../features/presence/presentation/pages/approvals_page.dart';
 import '../../features/presence/presentation/pages/corrections_pages.dart';
 import '../../features/presence/presentation/pages/gate_pass_pages.dart';
@@ -70,8 +72,16 @@ GoRouter createRouter(AuthBloc authBloc) => GoRouter(
         GoRoute(path: Routes.salary, builder: (_, _) => const SalaryPage()),
         GoRoute(path: Routes.salarySlip, builder: (_, _) => const SalarySlipPage()),
         GoRoute(path: Routes.bank, builder: (_, _) => const BankDetailsPage()),
-        GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingPage()),
+        GoRoute(path: Routes.onboarding, builder: (_, _) => const OnboardingWizardPage(standalone: true)),
         GoRoute(path: Routes.joiningGuide, builder: (_, _) => const HiringGuidePage()),
+        GoRoute(
+          path: Routes.stalledApplicants,
+          builder: (_, _) => const ApplicantFilterPage(title: 'Stalled Applicants'),
+        ),
+        GoRoute(
+          path: Routes.rejectedApplicants,
+          builder: (_, _) => const ApplicantFilterPage(title: 'Rejected Applicants', stage: 'Rejected'),
+        ),
         GoRoute(path: Routes.gatePasses, builder: (_, _) => const MyGatePassesPage()),
         GoRoute(path: Routes.applyGatePass, builder: (_, _) => const ApplyGatePassPage()),
         GoRoute(path: Routes.goingOut, builder: (_, _) => const GoingOutPage()),
@@ -93,7 +103,7 @@ GoRouter createRouter(AuthBloc authBloc) => GoRouter(
     );
 
 const _authScreens = {Routes.splash, Routes.signIn};
-const _hrOnly = {Routes.manage, Routes.interviews};
+const _hrOnly = {Routes.manage, Routes.interviews, Routes.stalledApplicants, Routes.rejectedApplicants};
 
 /// Where the app may be for a given session state. Returns `null` to stay put.
 @visibleForTesting

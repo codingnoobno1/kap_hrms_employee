@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fixtures.dart';
 
-const _job = JobItem(id: 1, title: 'Store Manager', status: 'Published');
+const _job = JobItem(id: 1, title: 'Store Manager', status: 'Active', isPublished: true);
 const _application = ApplicationItem(
   id: '7',
   candidate: PersonRef(id: 'c1', displayName: 'Amit Patel'),
@@ -46,20 +46,31 @@ void main() {
     verify: (cubit) => expect(cubit.state.data, const [_application]),
   );
 
-  test('a decision needs a reason', () async {
+  test('rejecting requires a reason', () async {
     final cubit = ApplicationsCubit(repository);
-    expect(await cubit.decide(_application, ApplicationDecision.reject, '  '), isA<ValidationException>());
+    final outcome = await cubit.decide(_application, ApplicationDecision.reject, '  ');
+    expect(outcome.error, isA<ValidationException>());
     verifyNever(() => repository.decide(any(), any(), any()));
     await cubit.close();
   });
 
-  test('shortlisting refreshes the list', () async {
+  test('shortlisting refreshes the list and returns temporary credentials', () async {
+    const creds = OnboardingCredentials(
+      candidateName: 'Amit Patel',
+      loginId: 'KAP-ONB-0007',
+      email: 'amit@example.com',
+      temporaryPassword: 'Kapsons#1234',
+      downloadUrl: 'https://app-kapson-dev-um4u7q.azurewebsites.net/download',
+    );
     when(() => repository.getApplications()).thenAnswer((_) async => const [_application]);
-    when(() => repository.decide('7', ApplicationDecision.shortlist, 'Strong fit')).thenAnswer((_) async {});
+    when(() => repository.decide('7', ApplicationDecision.shortlist, 'Strong fit'))
+        .thenAnswer((_) async => const DecisionResult(status: 'Shortlisted', credentials: creds));
 
     final cubit = ApplicationsCubit(repository);
     await cubit.load();
-    expect(await cubit.decide(_application, ApplicationDecision.shortlist, ' Strong fit '), isNull);
+    final outcome = await cubit.decide(_application, ApplicationDecision.shortlist, ' Strong fit ');
+    expect(outcome.error, isNull);
+    expect(outcome.result?.credentials?.loginId, 'KAP-ONB-0007');
     verify(() => repository.getApplications()).called(2);
     await cubit.close();
   });
@@ -67,7 +78,8 @@ void main() {
   test('a stale application returns the conflict', () async {
     when(() => repository.decide(any(), any(), any())).thenThrow(const ConflictException());
     final cubit = ApplicationsCubit(repository);
-    expect(await cubit.decide(_application, ApplicationDecision.reject, 'No'), isA<ConflictException>());
+    final outcome = await cubit.decide(_application, ApplicationDecision.reject, 'No');
+    expect(outcome.error, isA<ConflictException>());
     await cubit.close();
   });
 }

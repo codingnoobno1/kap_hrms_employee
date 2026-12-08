@@ -40,4 +40,8 @@ abstract final class Routes {
 
   /// `?tab=leave|passes|corrections|onDuty`
   static const approvals = '/approvals';
+
+  // HR Drawer recruitment queues
+  static const stalledApplicants = '/applicants/stalled';
+  static const rejectedApplicants = '/applicants/rejected';
 }

@@ -7,6 +7,7 @@ import 'package:kapson_hrms/core/models/common_models.dart';
 import 'package:kapson_hrms/core/network/api_client.dart';
 import 'package:kapson_hrms/core/storage/preferences_store.dart';
 import 'package:kapson_hrms/core/theme/theme_cubit.dart';
+import 'package:kapson_hrms/core/widgets/app_sheet.dart';
 import 'package:kapson_hrms/features/attendance/domain/attendance_models.dart';
 import 'package:kapson_hrms/features/attendance/domain/attendance_repository.dart';
 import 'package:kapson_hrms/features/attendance/presentation/pages/analytics_page.dart';
@@ -22,6 +23,8 @@ import 'package:kapson_hrms/features/leave/presentation/pages/apply_leave_page.d
 import 'package:kapson_hrms/features/leave/presentation/pages/leave_page.dart';
 import 'package:kapson_hrms/features/manage/domain/recruitment_models.dart';
 import 'package:kapson_hrms/features/manage/domain/recruitment_repository.dart';
+import 'package:kapson_hrms/features/manage/presentation/pages/create_job_page.dart';
+import 'package:kapson_hrms/features/manage/presentation/pages/hr_dashboard_page.dart';
 import 'package:kapson_hrms/features/manage/presentation/pages/manage_page.dart';
 import 'package:kapson_hrms/features/menu/domain/self_service_models.dart';
 import 'package:kapson_hrms/features/menu/domain/self_service_repository.dart';
@@ -29,6 +32,9 @@ import 'package:kapson_hrms/features/menu/presentation/pages/menu_page.dart';
 import 'package:kapson_hrms/features/menu/presentation/pages/self_service_pages.dart';
 import 'package:kapson_hrms/features/notifications/domain/notifications_repository.dart';
 import 'package:kapson_hrms/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:kapson_hrms/features/onboarding/domain/candidate_onboarding_repository.dart';
+import 'package:kapson_hrms/features/onboarding/domain/onboarding_wizard_models.dart';
+import 'package:kapson_hrms/features/onboarding/presentation/pages/onboarding_wizard_page.dart';
 import 'package:kapson_hrms/features/auth/domain/entities/auth_session.dart';
 import 'package:kapson_hrms/features/presence/domain/presence_models.dart';
 import 'package:kapson_hrms/features/presence/domain/presence_repository.dart';
@@ -217,6 +223,15 @@ void _registerFakes() {
         onDuty: [onDuty],
       ));
 
+  final candidateOnboarding = _MockCandidateOnboardingRepository();
+  when(() => candidateOnboarding.load()).thenAnswer((_) async => const CandidateOnboardingData(
+        onboardingId: 12,
+        candidateName: 'Ananya Sharma',
+        email: 'ananya@example.com',
+        jobTitle: 'Store Manager',
+        tasks: [CandidateTaskDto(id: 1, code: 'PERSONAL_DETAILS', title: 'Personal Details')],
+      ));
+
   sl
     ..registerSingleton<PresenceRepository>(presence)
     ..registerSingleton<HomeRepository>(home)
@@ -225,8 +240,11 @@ void _registerFakes() {
     ..registerSingleton<NotificationsRepository>(notificationsRepo)
     ..registerSingleton<SelfServiceRepository>(selfService)
     ..registerSingleton<RecruitmentRepository>(recruitment)
-    ..registerSingleton<InterviewsRepository>(interviews);
+    ..registerSingleton<InterviewsRepository>(interviews)
+    ..registerSingleton<CandidateOnboardingRepository>(candidateOnboarding);
 }
+
+class _MockCandidateOnboardingRepository extends Mock implements CandidateOnboardingRepository {}
 
 class MockPresenceRepository extends Mock implements PresenceRepository {}
 
@@ -252,14 +270,20 @@ void main() {
     'Attendance': (const AttendancePage(), 'Check out'),
     'Full month': (const FullMonthPage(), 'Days'),
     'Analytics': (const AnalyticsPage(), 'Monthly trend'),
-    'Leave': (const LeavePage(), 'Casual Leave'),
-    'Apply leave': (const ApplyLeavePage(), 'Check days'),
+    'Leave': (const LeavePage(), 'Casual Leave:'),
+    'Apply leave': (const ApplyLeavePage(), 'Submit Application'),
+    'Apply leave sheet': (const Scaffold(body: AppSheetFrame(title: 'Apply Leave', child: ApplyLeavePage(asSheet: true))), 'Submit Application'),
+    'Leave history sheet': (const Scaffold(body: AppSheetFrame(title: 'Leave History', child: LeaveHistorySheet())), 'Casual Leave'),
+    'Leave pending approval sheet': (const Scaffold(body: AppSheetFrame(title: 'Leave Pending for Approval', child: LeavePendingApprovalSheet())), '1 Leave request(s) awaiting approval'),
     'Notifications': (const NotificationsPage(), 'Leave approved'),
     'Menu': (const MenuPage(), 'Salary Details'),
     'Profile': (const ProfilePage(), 'Employee ID'),
     'Salary': (const SalaryPage(), 'Net monthly'),
     'Bank': (const BankDetailsPage(), 'XXXXXXXX4321'),
     'Onboarding (501)': (const OnboardingPage(), 'Coming soon'),
+    'Onboarding Wizard': (const OnboardingWizardPage(), 'Employee Onboarding'),
+    'Admin Home': (const HrDashboardPage(), 'Applicants Analytics'),
+    'Create Job': (const CreateJobPage(), 'Create New Job Opportunity'),
     'Manage': (const ManagePage(), 'Senior Store Manager – Flagship'),
     'Interviews': (const InterviewsPage(), 'Rajesh Kumar'),
     'Gate passes': (const MyGatePassesPage(), 'MULTI-DAY PASS'),
@@ -300,6 +324,7 @@ void main() {
     await settle(tester);
     expect(find.text('Kapsons Coral'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('Ocean'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Ocean'));
     await tester.pump();
     expect(theme.state.presetKey, 'ocean');

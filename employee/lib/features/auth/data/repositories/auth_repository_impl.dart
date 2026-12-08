@@ -71,18 +71,29 @@ class AuthRepositoryImpl implements AuthRepository, TokenRefresher {
   }
 
   @override
-  Future<AuthSession> signIn({required String userName, required String password}) async {
+  Future<AuthSession> signIn({
+    required String userName,
+    required String password,
+    String? tenant,
+  }) async {
     // Usernames never contain spaces, but phone keyboards add one after a full stop.
     final cleanUserName = userName.replaceAll(RegExp(r'\s'), '');
     if (cleanUserName.isEmpty || password.isEmpty) {
       throw const ValidationException('Enter your username and password.');
     }
 
-    final issued = await _remote.issueToken(
-      userName: cleanUserName,
-      password: password,
-      deviceId: await _deviceIds.deviceId,
-    );
+    final issued = tenant == null
+        ? await _remote.issueToken(
+            userName: cleanUserName,
+            password: password,
+            deviceId: await _deviceIds.deviceId,
+          )
+        : await _remote.issueToken(
+            userName: cleanUserName,
+            password: password,
+            deviceId: await _deviceIds.deviceId,
+            tenant: tenant,
+          );
     return _accept(issued, userName: cleanUserName);
   }
 

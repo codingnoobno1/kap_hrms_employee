@@ -70,23 +70,15 @@ void main() {
     expect(find.text('Home page'), findsOneWidget);
   });
 
-  testWidgets('someone still joining gets Yours and With HR instead of Leave and Attendance', (tester) async {
+  testWidgets('someone still joining hides the bottom bar for the full-screen Onboarding Wizard', (tester) async {
     await _pumpShell(
       tester,
       employeeSession,
       phase: const Onboarding(hasOnboarding: true, stage: 'InProgress'),
     );
 
-    for (final label in ['Home', 'Yours', 'With HR', 'Menu']) {
-      expect(_tab(label), findsOneWidget, reason: label);
-    }
-    expect(_tab('Leave'), findsNothing);
-    expect(_tab('Attendance'), findsNothing);
-
-    await tester.tap(_tab('Yours'));
-    await tester.pumpAndSettle();
+    expect(_bar, findsNothing);
     expect(find.text('Home page'), findsOneWidget);
-    expect(_tab('Yours'), findsOneWidget);
   });
 
   testWidgets('HR users get Manage and Interviews instead of Leave and Attendance', (tester) async {
@@ -130,7 +122,6 @@ void main() {
 
   test('destinationsFor matches the MAUI tab swap', () {
     expect(destinationsFor(isHr: false), [ShellBranch.home, ShellBranch.leave, ShellBranch.attendance, ShellBranch.menu]);
-    expect(destinationsFor(isHr: false, boarding: true), [ShellBranch.home, ShellBranch.home, ShellBranch.home, ShellBranch.menu]);
     expect(destinationsFor(isHr: true), [ShellBranch.home, ShellBranch.manage, ShellBranch.interviews, ShellBranch.menu]);
   });
 

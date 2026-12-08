@@ -17,10 +17,12 @@ import '../../../core/widgets/brand_app_bar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../home/presentation/cubit/work_phase_cubit.dart';
+import '../../leave/presentation/pages/apply_leave_page.dart';
 import '../../leave/presentation/pages/leave_page.dart';
 import '../../menu/domain/self_service_repository.dart';
 import '../../menu/presentation/pages/self_service_pages.dart';
 import '../../presence/domain/presence_models.dart';
+import '../../presence/presentation/pages/approvals_page.dart';
 import '../domain/search_models.dart';
 
 /// The magnifier beside the bell on every tab, as in the designs.
@@ -165,7 +167,7 @@ class _SearchPageState extends State<SearchPage> {
         push('🧾', 'Salary Slip', 'Latest approved monthly payslip', Routes.salarySlip, ['payslip', 'take home', 'earnings']),
       if (f?.showBankDetails ?? false)
         sheet('🏦', 'Bank Details', 'View banking information', BankDetailsPage.open, ['account', 'ifsc']),
-      push('✏️', 'Apply Leave', 'Request a leave from work', Routes.applyLeave, ['holiday', 'off', 'vacation', 'sick', 'casual']),
+      sheet('✏️', 'Apply Leave', 'Request a leave from work', ApplyLeavePage.open, ['holiday', 'off', 'vacation', 'sick', 'casual']),
       sheet('📄', 'Leave History', 'View your leave records', LeaveHistorySheet.open, ['leaves', 'past']),
       go('🏖️', 'Leave', 'Balances and requests', Routes.leave, ['balance']),
       go('🕘', 'Attendance', 'Punches and this month', Routes.attendance, ['present', 'absent', 'check in', 'punch']),
@@ -180,7 +182,7 @@ class _SearchPageState extends State<SearchPage> {
       push('📝', 'My Corrections', 'Track your miss punch requests', Routes.corrections, ['correction']),
       push('📌', 'Apply On Duty', 'Request on-duty status', Routes.applyOnDuty, ['od', 'field', 'travel']),
       push('📄', 'My On Duty Requests', 'View and track your on duty requests', Routes.onDuty, ['od']),
-      if (rights.leave) push('⏳', 'Leave Pending for Approval', 'Approve pending leave requests', '${Routes.approvals}?tab=leave', ['approve']),
+      if (rights.leave) sheet('⏳', 'Leave Pending for Approval', 'Approve pending leave requests', LeavePendingApprovalSheet.open, ['approve']),
       if (rights.passes) push('🛂', 'Gate Pass Pending for Approval', 'Approve pending gate pass requests', '${Routes.approvals}?tab=passes', ['approve', 'gate']),
       if (rights.corrections)
         push('✅', 'Check Miss Punch Approval', 'View and approve miss punch requests', '${Routes.approvals}?tab=corrections', ['approve', 'miss punch']),

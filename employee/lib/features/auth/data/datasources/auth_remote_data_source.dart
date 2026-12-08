@@ -11,6 +11,7 @@ abstract class AuthRemoteDataSource {
     required String userName,
     required String password,
     required String deviceId,
+    String? tenant,
   });
 
   Future<TokenResponse> refresh({required String refreshToken, required String deviceId});
@@ -46,11 +47,24 @@ class DioAuthRemoteDataSource implements AuthRemoteDataSource {
     required String userName,
     required String password,
     required String deviceId,
+    String? tenant,
   }) async {
+    final isEmail = userName.contains('@');
+    final effectiveTenant = (tenant == null || tenant.isEmpty) ? 'kapson' : tenant;
+    final payload = <String, dynamic>{
+      'password': password,
+      'deviceId': deviceId,
+      if (isEmail) ...{
+        'tenant': effectiveTenant,
+        'email': userName,
+        'userName': userName,
+      } else
+        'userName': userName,
+    };
     try {
       final response = await _auth.post<Map<String, dynamic>>(
         '$_base/token',
-        data: {'userName': userName, 'password': password, 'deviceId': deviceId},
+        data: payload,
       );
       return _parseTokens(response.data);
     } on DioException catch (e) {
