@@ -28,4 +28,7 @@ abstract class RecruitmentRepository {
 
   /// `POST recruitment/interviews`
   Future<void> scheduleInterview(InterviewInvite invite, {String? idempotencyKey});
+
+  /// `GET employees?pageSize=100` — Employee Master list for HR Manager & Interviewing Panel pickers.
+  Future<List<EmployeeMasterOption>> getEmployeeMaster();
 }

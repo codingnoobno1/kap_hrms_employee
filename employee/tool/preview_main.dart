@@ -570,6 +570,19 @@ class _FakePresence implements PresenceRepository {
 
 class _FakeRecruitment implements RecruitmentRepository {
   @override
+  Future<List<EmployeeMasterOption>> getEmployeeMaster() async => const [
+        EmployeeMasterOption(
+          id: '1',
+          employeeNumber: 'EMP-1001',
+          displayName: 'Simran Kaur',
+          jobTitle: 'HR Manager',
+          department: 'Human Resources',
+          email: 'simran.kaur@kapsons.com',
+          phone: '+919876543210',
+        ),
+      ];
+
+  @override
   Future<RecruitmentDashboard> getDashboard() async => RecruitmentDashboard(
         kpis: const [
           Kpi(key: 'total-jobs', title: 'Total Jobs', value: '3'),

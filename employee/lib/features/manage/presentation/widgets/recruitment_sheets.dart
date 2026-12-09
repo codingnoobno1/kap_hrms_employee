@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/hr_widgets.dart';
 import '../../../../core/widgets/load_state_view.dart';
 import '../../domain/recruitment_models.dart';
+import '../../domain/recruitment_repository.dart';
 import '../cubit/manage_cubits.dart';
 import 'shortlist_credentials_dialog.dart';
 
@@ -543,8 +544,517 @@ class _DecisionReasonDialogState extends State<_DecisionReasonDialog> {
   }
 }
 
-/// "Schedule Interview" modal matching Figma (`00:20–00:23`):
-/// Round, Date, Time, Mode, Meeting Link / Location, Email/SMS/CC/ICS checkboxes & Send Invite.
+/// Shared searchable Employee Master picker dialog (pulls live from `employee.Employees`).
+Future<List<EmployeeMasterOption>?> _showEmployeeMasterPickerDialog(
+  BuildContext context, {
+  required String title,
+  required List<EmployeeMasterOption> employees,
+  required List<EmployeeMasterOption> initialSelected,
+  bool multiSelect = true,
+}) {
+  return showDialog<List<EmployeeMasterOption>>(
+    context: context,
+    builder: (_) => _EmployeeMasterPickerDialog(
+      title: title,
+      employees: employees,
+      initialSelected: initialSelected,
+      multiSelect: multiSelect,
+    ),
+  );
+}
+
+class _EmployeeMasterPickerDialog extends StatefulWidget {
+  const _EmployeeMasterPickerDialog({
+    required this.title,
+    required this.employees,
+    required this.initialSelected,
+    required this.multiSelect,
+  });
+
+  final String title;
+  final List<EmployeeMasterOption> employees;
+  final List<EmployeeMasterOption> initialSelected;
+  final bool multiSelect;
+
+  @override
+  State<_EmployeeMasterPickerDialog> createState() => _EmployeeMasterPickerDialogState();
+}
+
+class _EmployeeMasterPickerDialogState extends State<_EmployeeMasterPickerDialog> {
+  final _search = TextEditingController();
+  late final Set<String> _selectedIds = widget.initialSelected.map((e) => e.id).toSet();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _search.text.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? widget.employees
+        : widget.employees
+            .where((e) =>
+                e.displayName.toLowerCase().contains(q) ||
+                e.employeeNumber.toLowerCase().contains(q) ||
+                e.jobTitle.toLowerCase().contains(q) ||
+                e.department.toLowerCase().contains(q) ||
+                e.email.toLowerCase().contains(q))
+            .toList();
+
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 420,
+        height: 420,
+        child: Column(
+          children: [
+            TextField(
+              controller: _search,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search_rounded),
+                hintText: 'Search by name, code, role or dept...',
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(child: Text('No employees found in Employee Master.'))
+                  : ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final emp = filtered[index];
+                        final checked = _selectedIds.contains(emp.id);
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          leading: widget.multiSelect
+                              ? Checkbox(
+                                  value: checked,
+                                  onChanged: (_) => _toggle(emp),
+                                )
+                              : Icon(
+                                  checked ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                  color: checked ? context.palette.accent : context.palette.textSecondary,
+                                ),
+                          title: Text(emp.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(
+                            [emp.subtitle, if (emp.email.isNotEmpty) emp.email].where((s) => s.isNotEmpty).join('\n'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _toggle(emp),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () {
+            final chosen = widget.employees.where((e) => _selectedIds.contains(e.id)).toList();
+            Navigator.pop(context, chosen);
+          },
+          child: Text(widget.multiSelect ? 'Select (${_selectedIds.length})' : 'Select'),
+        ),
+      ],
+    );
+  }
+
+  void _toggle(EmployeeMasterOption emp) {
+    setState(() {
+      if (widget.multiSelect) {
+        if (_selectedIds.contains(emp.id)) {
+          _selectedIds.remove(emp.id);
+        } else {
+          _selectedIds.add(emp.id);
+        }
+      } else {
+        _selectedIds
+          ..clear()
+          ..add(emp.id);
+      }
+    });
+  }
+}
+
+/// "Mark as Shortlist Applicant" modal matching Figma (`00:06–00:26`).
+/// Moves applicant to `Shortlisted` ONLY (does NOT send Android App onboarding email yet).
+Future<bool?> showShortlistApplicantSheet(
+  BuildContext context,
+  ApplicationItem application, {
+  String initialRemark = '',
+}) =>
+    showAppSheet<bool>(
+      context,
+      title: 'Mark as Shortlist Applicant',
+      child: _ShortlistApplicantForm(application: application, initialRemark: initialRemark),
+    );
+
+class _ShortlistApplicantForm extends StatefulWidget {
+  const _ShortlistApplicantForm({required this.application, required this.initialRemark});
+
+  final ApplicationItem application;
+  final String initialRemark;
+
+  @override
+  State<_ShortlistApplicantForm> createState() => _ShortlistApplicantFormState();
+}
+
+class _ShortlistApplicantFormState extends State<_ShortlistApplicantForm> {
+  static const _roundTypes = <String>[
+    'Technical/HR Interview',
+    'Online Assessment',
+    'Skill Test',
+    'Case Study',
+    'Final Interview',
+    'Other',
+  ];
+  static const _modes = <String>['Face to Face', 'Video Call', 'Phone Call', 'Online Portal'];
+  static const _notifyMethods = <String>['Email', 'Phone Call', 'Email + Phone', 'SMS'];
+  static const _priorities = <String>['High', 'Medium', 'Low'];
+
+  final _strengths = TextEditingController();
+  final _areas = TextEditingController();
+  late final _phone = TextEditingController(text: widget.application.phone);
+  late final _notes = TextEditingController(text: widget.initialRemark);
+
+  String _nextRound = _roundTypes.first;
+  DateTime? _expectedDate;
+  TimeOfDay? _tentativeTime;
+  String _mode = 'Video Call';
+  String _notifyMethod = 'Email';
+  bool _sendWelcome = true;
+  String _priority = 'Medium';
+  bool _confirmed = true;
+  bool _busy = false;
+
+  List<EmployeeMasterOption> _employees = const [];
+  bool _loadingEmployees = true;
+  EmployeeMasterOption? _assignedHr;
+  List<EmployeeMasterOption> _panelMembers = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEmployees();
+  }
+
+  Future<void> _loadEmployees() async {
+    try {
+      final list = await sl<RecruitmentRepository>().getEmployeeMaster();
+      if (!mounted) return;
+      setState(() {
+        _employees = list;
+        _loadingEmployees = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() => _loadingEmployees = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _strengths.dispose();
+    _areas.dispose();
+    _phone.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expectedDate ?? now.add(const Duration(days: 1)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked != null) setState(() => _expectedDate = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _tentativeTime ?? const TimeOfDay(hour: 11, minute: 0),
+    );
+    if (picked != null) setState(() => _tentativeTime = picked);
+  }
+
+  Future<void> _pickPanel() async {
+    final chosen = await _showEmployeeMasterPickerDialog(
+      context,
+      title: 'Select Interviewer / Panel (Employee Master)',
+      employees: _employees,
+      initialSelected: _panelMembers,
+      multiSelect: true,
+    );
+    if (chosen != null) setState(() => _panelMembers = chosen);
+  }
+
+  Future<void> _pickHrManager() async {
+    final chosen = await _showEmployeeMasterPickerDialog(
+      context,
+      title: 'Assign To HR Manager (Employee Master)',
+      employees: _employees,
+      initialSelected: _assignedHr == null ? const [] : [_assignedHr!],
+      multiSelect: false,
+    );
+    if (chosen != null && chosen.isNotEmpty) setState(() => _assignedHr = chosen.first);
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (!_confirmed) {
+      AppSnackbar.error(context, 'Please confirm the candidate is qualified for the next round.');
+      return;
+    }
+    setState(() => _busy = true);
+    final parts = <String>[
+      'Next Round: $_nextRound ($_mode)',
+      if (_expectedDate != null)
+        'Expected: ${DateFormat('dd-MM-yyyy').format(_expectedDate!)}${_tentativeTime != null ? ' ${_tentativeTime!.format(context)}' : ''}',
+      if (_strengths.text.trim().isNotEmpty) 'Strengths: ${_strengths.text.trim()}',
+      if (_areas.text.trim().isNotEmpty) 'Focus Areas: ${_areas.text.trim()}',
+      if (_panelMembers.isNotEmpty) 'Panel: ${_panelMembers.map((e) => e.displayName).join(', ')}',
+      if (_assignedHr != null) 'HR Manager: ${_assignedHr!.displayName}',
+      'Priority: $_priority | Notify: $_notifyMethod',
+      if (_notes.text.trim().isNotEmpty) 'Notes: ${_notes.text.trim()}',
+    ];
+    try {
+      final result = await sl<RecruitmentRepository>().decide(
+        widget.application.id,
+        ApplicationDecision.shortlist,
+        parts.join(' · '),
+      );
+      if (!mounted) return;
+      AppSnackbar.success(
+        context,
+        result.message ?? '${widget.application.candidate.displayName} shortlisted. Next: tap Invite Interview.',
+      );
+      Navigator.of(context).pop(true);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppSnackbar.error(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      shrinkWrap: true,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.sm, AppSpacing.page, AppSpacing.xl),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF7EE),
+            border: Border.all(color: const Color(0xFF9AD9B0)),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Shortlist Approval', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A7F37))),
+              SizedBox(height: 2),
+              Text(
+                'Mark applicant as shortlisted. They will be invited for the next round of selection.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF1F6E38)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _strengths,
+          label: 'Key Strengths',
+          hint: 'List top 2-3 strengths of the candidate...',
+          maxLines: 2,
+          enabled: !_busy,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _areas,
+          label: 'Areas to Assess Further',
+          hint: 'What should we focus on in next round?',
+          maxLines: 2,
+          enabled: !_busy,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text('Next Round Details', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpacing.sm),
+        DropdownButtonFormField<String>(
+          initialValue: _nextRound,
+          decoration: const InputDecoration(labelText: 'Next Round Type'),
+          items: [for (final r in _roundTypes) DropdownMenuItem(value: r, child: Text(r))],
+          onChanged: _busy ? null : (v) => setState(() => _nextRound = v ?? _nextRound),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: _busy ? null : _pickDate,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Expected Interview Date',
+                    suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                  ),
+                  child: Text(_expectedDate == null ? 'dd-mm-yyyy' : DateFormat('dd-MM-yyyy').format(_expectedDate!)),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: InkWell(
+                onTap: _busy ? null : _pickTime,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Tentative Interview Time',
+                    suffixIcon: Icon(Icons.schedule_rounded, size: 18),
+                  ),
+                  child: Text(_tentativeTime == null ? '--:--' : _tentativeTime!.format(context)),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DropdownButtonFormField<String>(
+          initialValue: _mode,
+          decoration: const InputDecoration(labelText: 'Interview Mode'),
+          items: [for (final m in _modes) DropdownMenuItem(value: m, child: Text(m))],
+          onChanged: _busy ? null : (v) => setState(() => _mode = v ?? _mode),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text('Notification Settings', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpacing.sm),
+        DropdownButtonFormField<String>(
+          initialValue: _notifyMethod,
+          decoration: const InputDecoration(labelText: 'Notification Method'),
+          items: [for (final m in _notifyMethods) DropdownMenuItem(value: m, child: Text(m))],
+          onChanged: _busy ? null : (v) => setState(() => _notifyMethod = v ?? _notifyMethod),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _phone,
+          label: 'Phone Number (if applicable)',
+          hint: '10-digit phone number',
+          enabled: !_busy,
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('Send welcome message with details'),
+          value: _sendWelcome,
+          onChanged: _busy ? null : (v) => setState(() => _sendWelcome = v ?? true),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text('HR Assignment (Employee Master)', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpacing.sm),
+        InkWell(
+          onTap: (_busy || _loadingEmployees) ? null : _pickHrManager,
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: 'Assigned To (HR Manager)',
+              suffixIcon: _loadingEmployees
+                  ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : const Icon(Icons.arrow_drop_down_rounded),
+            ),
+            child: Text(
+              _assignedHr == null
+                  ? (_loadingEmployees ? 'Loading Employee Master...' : 'Select HR Manager from Employee Master')
+                  : '${_assignedHr!.displayName} (${_assignedHr!.employeeNumber})',
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DropdownButtonFormField<String>(
+          initialValue: _priority,
+          decoration: const InputDecoration(labelText: 'Priority Level'),
+          items: [for (final p in _priorities) DropdownMenuItem(value: p, child: Text(p))],
+          onChanged: _busy ? null : (v) => setState(() => _priority = v ?? _priority),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        InkWell(
+          onTap: (_busy || _loadingEmployees) ? null : _pickPanel,
+          child: InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Interviewer / Evaluator Panel (Employee Master)',
+              suffixIcon: Icon(Icons.groups_outlined),
+            ),
+            child: _panelMembers.isEmpty
+                ? Text(_loadingEmployees ? 'Loading Employee Master...' : 'Select panel from Employee Master')
+                : Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final emp in _panelMembers)
+                        Chip(
+                          label: Text(emp.displayName, style: const TextStyle(fontSize: 12)),
+                          visualDensity: VisualDensity.compact,
+                          onDeleted: _busy
+                              ? null
+                              : () => setState(() => _panelMembers = _panelMembers.where((x) => x.id != emp.id).toList()),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _notes,
+          label: 'Additional Notes',
+          hint: 'Any team comments or notes...',
+          maxLines: 2,
+          enabled: !_busy,
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text(
+            'I confirm the candidate is qualified for the next round and details are accurate.',
+            style: TextStyle(fontSize: 12.5),
+          ),
+          value: _confirmed,
+          onChanged: _busy ? null : (v) => setState(() => _confirmed = v ?? false),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: HrStatusColors.shortlisted,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: _busy ? null : _submit,
+            child: _busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Text('Mark as Shortlist Applicant', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Schedule Interview" modal matching Figma (`00:36–00:44`):
+/// Evaluation & Assessment, Interview Details, Employee Master Interviewing Panel Picker
+/// (auto-filling Interviewer Email & Phone), Invitation Message, HR Assignment, and Checkboxes.
 Future<bool?> showInviteInterviewSheet(BuildContext context, ApplicationItem application) => showAppSheet<bool>(
       context,
       title: 'Schedule Interview',
@@ -570,25 +1080,82 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
     'Manager Round',
     'Final Round',
   ];
+  static const _ratingOptions = <String>['Select Rating', '5 - Excellent', '4 - Strong', '3 - Good', '2 - Fair'];
+  static const _reasonOptions = <String>['Select Reason', 'Strong Skills Match', 'Relevant Retail Experience', 'Culture Fit', 'Referral'];
+  static const _modeOptions = <String>['Video Call', 'Face to Face', 'Phone Call', 'Online Portal'];
+  static const _priorityOptions = <String>['High', 'Medium', 'Low'];
+
+  String _rating = 'Select Rating';
+  String _shortlistReason = 'Select Reason';
+  final _feedback = TextEditingController();
+  final _strengths = TextEditingController();
+  final _areas = TextEditingController();
 
   String _round = 'HR Screening';
-  final _place = TextEditingController();
-  final _notes = TextEditingController();
   late DateTime _start = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day + 1, 10);
   int _duration = 60;
-  String _mode = 'Online';
+  String _modeLabel = 'Video Call';
+  final _place = TextEditingController();
+  final _interviewerEmail = TextEditingController();
+  final _interviewerPhone = TextEditingController();
+  late final _invitationMsg = TextEditingController(
+    text:
+        'Please confirm your availability. In case of any conflict, please let us know at least 24 hours in advance.\n\nBest regards,\nKapsons HR Team',
+  );
+  String _priority = 'Medium';
+  final _internalComments = TextEditingController();
+  final _notes = TextEditingController();
+
   bool _sendEmail = true;
   bool _sendSms = false;
   bool _ccInterviewer = true;
   bool _sendCalendar = false;
   bool _confirmed = true;
 
+  List<EmployeeMasterOption> _employees = const [];
+  bool _loadingEmployees = true;
+  List<EmployeeMasterOption> _panelMembers = const [];
+  EmployeeMasterOption? _assignedHr;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEmployees();
+  }
+
+  Future<void> _loadEmployees() async {
+    try {
+      final list = await sl<RecruitmentRepository>().getEmployeeMaster();
+      if (!mounted) return;
+      setState(() {
+        _employees = list;
+        _loadingEmployees = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() => _loadingEmployees = false);
+    }
+  }
+
   @override
   void dispose() {
+    _feedback.dispose();
+    _strengths.dispose();
+    _areas.dispose();
     _place.dispose();
+    _interviewerEmail.dispose();
+    _interviewerPhone.dispose();
+    _invitationMsg.dispose();
+    _internalComments.dispose();
     _notes.dispose();
     super.dispose();
   }
+
+  String get _apiMode => switch (_modeLabel) {
+        'Face to Face' => 'InPerson',
+        'Phone Call' => 'Phone',
+        _ => 'Online',
+      };
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -606,25 +1173,68 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
     if (time != null) setState(() => _start = DateTime(_start.year, _start.month, _start.day, time.hour, time.minute));
   }
 
+  Future<void> _pickPanel() async {
+    final chosen = await _showEmployeeMasterPickerDialog(
+      context,
+      title: 'Interview By / HOD (Employee Master)',
+      employees: _employees,
+      initialSelected: _panelMembers,
+      multiSelect: true,
+    );
+    if (chosen != null) {
+      setState(() {
+        _panelMembers = chosen;
+        final emails = chosen.map((e) => e.email).where((s) => s.isNotEmpty).join(', ');
+        final phones = chosen.map((e) => e.phone).where((s) => s.isNotEmpty).join(', ');
+        _interviewerEmail.text = emails;
+        _interviewerPhone.text = phones;
+      });
+    }
+  }
+
+  Future<void> _pickHrManager() async {
+    final chosen = await _showEmployeeMasterPickerDialog(
+      context,
+      title: 'Assigned To (HR Manager)',
+      employees: _employees,
+      initialSelected: _assignedHr == null ? const [] : [_assignedHr!],
+      multiSelect: false,
+    );
+    if (chosen != null && chosen.isNotEmpty) setState(() => _assignedHr = chosen.first);
+  }
+
   void _send() {
     FocusScope.of(context).unfocus();
     if (!_confirmed) {
       AppSnackbar.error(context, 'Please confirm all interview details before sending the invite.');
       return;
     }
-    if (_mode == 'Online' && _place.text.trim().isEmpty) {
+    if (_panelMembers.isEmpty) {
+      AppSnackbar.error(context, 'Please select at least one Interviewer / HOD from Employee Master.');
+      return;
+    }
+    if (_apiMode == 'Online' && _place.text.trim().isEmpty) {
       AppSnackbar.error(context, 'Enter a video meeting link (e.g. Google Meet / Teams / Zoom).');
       return;
     }
+
+    final instructionParts = <String>[
+      if (_invitationMsg.text.trim().isNotEmpty) _invitationMsg.text.trim(),
+      'Interview Panel: ${_panelMembers.map((e) => '${e.displayName} (${e.employeeNumber})').join(', ')}',
+      if (_notes.text.trim().isNotEmpty) 'Notes: ${_notes.text.trim()}',
+    ];
+
     context.read<InviteInterviewCubit>().send(InterviewInvite(
           applicationId: widget.application.id,
           roundCode: _round,
           startsAt: _start,
           durationMinutes: _duration,
-          mode: _mode,
+          mode: _apiMode,
           locationOrLink: _place.text.trim().isEmpty ? null : _place.text.trim(),
           notifyCandidate: _sendEmail || _sendSms,
-          instructions: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+          ccInterviewers: _ccInterviewer,
+          panelMemberIds: _panelMembers.map((e) => e.id).toList(),
+          instructions: instructionParts.join('\n\n'),
         ));
   }
 
@@ -635,7 +1245,7 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
     return BlocConsumer<InviteInterviewCubit, InviteState>(
       listener: (context, state) {
         if (state.status == InviteStatus.sent) {
-          AppSnackbar.success(context, state.message ?? 'Interview invite emailed to candidate.');
+          AppSnackbar.success(context, state.message ?? 'Interview invite emailed to candidate & panel.');
           Navigator.of(context).pop(true);
         }
       },
@@ -646,10 +1256,37 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.sm, AppSpacing.page, AppSpacing.xl),
           children: [
-            Text(
-              '${widget.application.candidate.displayName} · ${widget.application.jobTitle}',
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Applicant Email', isDense: true),
+              child: Text(widget.application.email.isEmpty ? '—' : widget.application.email),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Applied Position', isDense: true),
+              child: Text(widget.application.jobTitle.isEmpty ? '—' : widget.application.jobTitle),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text('Evaluation & Assessment', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _rating,
+              decoration: const InputDecoration(labelText: 'Overall Rating'),
+              items: [for (final r in _ratingOptions) DropdownMenuItem(value: r, child: Text(r))],
+              onChanged: busy ? null : (v) => setState(() => _rating = v ?? _rating),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _shortlistReason,
+              decoration: const InputDecoration(labelText: 'Shortlist Reason'),
+              items: [for (final r in _reasonOptions) DropdownMenuItem(value: r, child: Text(r))],
+              onChanged: busy ? null : (v) => setState(() => _shortlistReason = v ?? _shortlistReason),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(controller: _feedback, label: 'Assessment Feedback', hint: 'Detailed reasons for shortlisting...', maxLines: 2, enabled: !busy),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(controller: _strengths, label: 'Key Strengths', hint: 'List top 2-3 strengths of the candidate...', maxLines: 2, enabled: !busy),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(controller: _areas, label: 'Areas to Assess Further', hint: 'What should we focus on in next round?', maxLines: 2, enabled: !busy),
             const SizedBox(height: AppSpacing.md),
             Text('Interview Details', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: AppSpacing.sm),
@@ -659,15 +1296,15 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
               items: [for (final r in _roundOptions) DropdownMenuItem(value: r, child: Text(r))],
               onChanged: busy ? null : (v) => setState(() => _round = v ?? _round),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 Expanded(
                   child: InkWell(
                     onTap: busy ? null : _pickDate,
                     child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Interview Date', prefixIcon: Icon(Icons.calendar_month_outlined)),
-                      child: Text(Fmt.date(_start)),
+                      decoration: const InputDecoration(labelText: 'Interview Date', suffixIcon: Icon(Icons.calendar_month_outlined, size: 18)),
+                      child: Text(DateFormat('dd-MM-yyyy').format(_start)),
                     ),
                   ),
                 ),
@@ -676,26 +1313,22 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
                   child: InkWell(
                     onTap: busy ? null : _pickTime,
                     child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Interview Time', prefixIcon: Icon(Icons.schedule_rounded)),
+                      decoration: const InputDecoration(labelText: 'Interview Time', suffixIcon: Icon(Icons.schedule_rounded, size: 18)),
                       child: Text(Fmt.time(_start)),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    initialValue: _mode,
+                    initialValue: _modeLabel,
                     decoration: const InputDecoration(labelText: 'Interview Mode'),
-                    items: const [
-                      DropdownMenuItem(value: 'Online', child: Text('Video Call (Online)')),
-                      DropdownMenuItem(value: 'InPerson', child: Text('In-Person')),
-                      DropdownMenuItem(value: 'Phone', child: Text('Phone')),
-                    ],
-                    onChanged: busy ? null : (v) => setState(() => _mode = v ?? 'Online'),
+                    items: [for (final m in _modeOptions) DropdownMenuItem(value: m, child: Text(m))],
+                    onChanged: busy ? null : (v) => setState(() => _modeLabel = v ?? _modeLabel),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -709,15 +1342,100 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             AppTextField(
               controller: _place,
-              label: _mode == 'Online' ? 'Meeting Link*' : 'Location / Store Address',
-              hint: _mode == 'Online' ? 'https://meet.google.com/...' : 'Kapsons Head Office / Store',
+              label: _apiMode == 'Online' ? 'Location / Meeting Link*' : 'Address / Meeting Details',
+              hint: _apiMode == 'Online' ? 'https://meet.google.com/...' : 'Office address, video call link, or meeting details',
               enabled: !busy,
             ),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _notes, label: 'Notes / Instructions (optional)', maxLines: 2, enabled: !busy),
+            InkWell(
+              onTap: (busy || _loadingEmployees) ? null : _pickPanel,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Interview By / HOD* (Employee Master)',
+                  suffixIcon: _loadingEmployees
+                      ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                      : const Icon(Icons.groups_outlined),
+                ),
+                child: _panelMembers.isEmpty
+                    ? Text(
+                        _loadingEmployees ? 'Loading Employee Master...' : 'Tap to select Interviewing Panel from Employee Master',
+                        style: TextStyle(color: palette.textSecondary),
+                      )
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final emp in _panelMembers)
+                            Chip(
+                              label: Text('${emp.displayName} (${emp.employeeNumber})', style: const TextStyle(fontSize: 12)),
+                              visualDensity: VisualDensity.compact,
+                              onDeleted: busy
+                                  ? null
+                                  : () {
+                                      final updated = _panelMembers.where((x) => x.id != emp.id).toList();
+                                      setState(() {
+                                        _panelMembers = updated;
+                                        _interviewerEmail.text = updated.map((e) => e.email).where((s) => s.isNotEmpty).join(', ');
+                                        _interviewerPhone.text = updated.map((e) => e.phone).where((s) => s.isNotEmpty).join(', ');
+                                      });
+                                    },
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              controller: _interviewerEmail,
+              label: 'Interviewer Email (auto-filled from Employee Master)',
+              hint: 'Auto-populated when panelist is selected',
+              enabled: !busy,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              controller: _interviewerPhone,
+              label: 'Interviewer Phone (auto-filled from Employee Master)',
+              hint: 'Auto-populated when panelist is selected',
+              enabled: !busy,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(
+              controller: _invitationMsg,
+              label: 'Invitation Message',
+              maxLines: 4,
+              enabled: !busy,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text('HR Assignment', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpacing.sm),
+            InkWell(
+              onTap: (busy || _loadingEmployees) ? null : _pickHrManager,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Assigned To (HR Manager)',
+                  suffixIcon: Icon(Icons.arrow_drop_down_rounded),
+                ),
+                child: Text(
+                  _assignedHr == null
+                      ? 'Select HR Manager from Employee Master'
+                      : '${_assignedHr!.displayName} (${_assignedHr!.employeeNumber})',
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _priority,
+              decoration: const InputDecoration(labelText: 'Priority Level'),
+              items: [for (final p in _priorityOptions) DropdownMenuItem(value: p, child: Text(p))],
+              onChanged: busy ? null : (v) => setState(() => _priority = v ?? _priority),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(controller: _internalComments, label: 'Internal Comments', hint: 'Any team comments or notes...', maxLines: 2, enabled: !busy),
+            const SizedBox(height: AppSpacing.sm),
+            AppTextField(controller: _notes, label: 'Notes', hint: 'Additional venue / preparation notes...', maxLines: 2, enabled: !busy),
             const SizedBox(height: AppSpacing.sm),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -761,7 +1479,7 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
                 dense: true,
                 controlAffinity: ListTileControlAffinity.leading,
                 title: const Text(
-                  'I confirm all interview details are correct and the applicant will be notified.',
+                  'I confirm all interview details are correct and ready to send.',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 value: _confirmed,

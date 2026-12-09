@@ -255,14 +255,33 @@ class RecruitmentRepositoryImpl implements RecruitmentRepository {
         'roundCode': invite.roundCode,
         'startUtc': invite.startsAt.toUtc().toIso8601String(),
         'durationMinutes': invite.durationMinutes,
-        'timeZoneId': 'UTC',
+        'timeZoneId': 'Asia/Kolkata',
         'mode': invite.mode,
         if (invite.locationOrLink != null) 'locationOrLink': invite.locationOrLink,
         'notifyCandidate': invite.notifyCandidate,
+        'ccInterviewers': invite.ccInterviewers,
         if (invite.instructions != null) 'instructions': invite.instructions,
-        'panelMemberIds': const <String>[],
+        'panelMemberIds': invite.panelMemberIds,
       },
     );
+  }
+
+  @override
+  Future<List<EmployeeMasterOption>> getEmployeeMaster() async {
+    final page = await _api.getPage(
+      'api/mobile/v1/employees',
+      (json) => EmployeeMasterOption(
+        id: json.string('id'),
+        employeeNumber: json.string('employeeNumber'),
+        displayName: json.string('displayName', 'Employee'),
+        jobTitle: json.string('jobTitle'),
+        department: json.string('department'),
+        email: json.string('email'),
+        phone: json.string('phone'),
+      ),
+      query: {'pageSize': 100},
+    );
+    return page.items;
   }
 
   static JobItem parseJob(JsonReader json) => JobItem(

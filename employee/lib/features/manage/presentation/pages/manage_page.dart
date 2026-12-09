@@ -17,7 +17,6 @@ import '../../../search/presentation/search_page.dart';
 import '../../domain/recruitment_models.dart';
 import '../cubit/manage_cubits.dart';
 import '../widgets/recruitment_sheets.dart';
-import '../widgets/shortlist_credentials_dialog.dart';
 import 'create_job_page.dart';
 
 /// Manage tab matching references `36-manage-jobs.png`, `39-manage-applicants.png`,
@@ -513,21 +512,13 @@ class _ApplicantManageCardState extends State<_ApplicantManageCard> {
 
   Future<void> _shortlist() async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final remark = _remarks.text.trim().isEmpty ? 'Shortlisted by HR for onboarding' : _remarks.text.trim();
-    final outcome = await widget.cubit.decide(widget.application, ApplicationDecision.shortlist, remark);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (outcome.error != null) {
-      AppSnackbar.exception(context, outcome.error!);
-      return;
-    }
-    await widget.onChanged();
-    if (!mounted) return;
-    if (outcome.result?.credentials != null) {
-      await showShortlistCredentialsDialog(context, outcome.result!.credentials!);
-    } else {
-      AppSnackbar.success(context, outcome.result?.message ?? 'Applicant shortlisted.');
+    final changed = await showShortlistApplicantSheet(
+      context,
+      widget.application,
+      initialRemark: _remarks.text.trim(),
+    );
+    if (changed == true && mounted) {
+      await widget.onChanged();
     }
   }
 
@@ -651,7 +642,7 @@ class _ApplicantManageCardState extends State<_ApplicantManageCard> {
                 Expanded(
                   child: _CardActionButton(
                     icon: Icons.visibility_outlined,
-                    label: 'View Details',
+                    label: 'Show Details',
                     color: palette.accent,
                     onTap: _busy
                         ? null
@@ -666,7 +657,7 @@ class _ApplicantManageCardState extends State<_ApplicantManageCard> {
                   Expanded(
                     child: _CardActionButton(
                       icon: Icons.event_available_outlined,
-                      label: 'Send Interview',
+                      label: 'Invite Interview',
                       color: HrStatusColors.amberAction,
                       onTap: _busy
                           ? null

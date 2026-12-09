@@ -354,6 +354,38 @@ class JobsOverview extends Equatable {
   List<Object?> get props => [dashboard, jobs];
 }
 
+class EmployeeMasterOption extends Equatable {
+  const EmployeeMasterOption({
+    required this.id,
+    required this.employeeNumber,
+    required this.displayName,
+    this.jobTitle = '',
+    this.department = '',
+    this.email = '',
+    this.phone = '',
+  });
+
+  final String id;
+  final String employeeNumber;
+  final String displayName;
+  final String jobTitle;
+  final String department;
+  final String email;
+  final String phone;
+
+  String get subtitle {
+    final parts = [
+      if (employeeNumber.isNotEmpty) employeeNumber,
+      if (jobTitle.isNotEmpty) jobTitle,
+      if (department.isNotEmpty) department,
+    ];
+    return parts.join(' · ');
+  }
+
+  @override
+  List<Object?> get props => [id, employeeNumber, displayName, jobTitle, department, email, phone];
+}
+
 class InterviewInvite extends Equatable {
   const InterviewInvite({
     required this.applicationId,
@@ -363,6 +395,8 @@ class InterviewInvite extends Equatable {
     required this.mode,
     this.locationOrLink,
     this.notifyCandidate = true,
+    this.ccInterviewers = true,
+    this.panelMemberIds = const [],
     this.instructions,
   });
 
@@ -373,10 +407,23 @@ class InterviewInvite extends Equatable {
   final String mode;
   final String? locationOrLink;
   final bool notifyCandidate;
+  final bool ccInterviewers;
+  final List<String> panelMemberIds;
   final String? instructions;
 
   @override
-  List<Object?> get props => [applicationId, roundCode, startsAt, durationMinutes, mode, locationOrLink, notifyCandidate, instructions];
+  List<Object?> get props => [
+        applicationId,
+        roundCode,
+        startsAt,
+        durationMinutes,
+        mode,
+        locationOrLink,
+        notifyCandidate,
+        ccInterviewers,
+        panelMemberIds,
+        instructions,
+      ];
 }
 
 enum ApplicationDecision {
