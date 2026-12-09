@@ -12,6 +12,15 @@ import 'package:kapson_hrms/features/onboarding/presentation/pages/onboarding_wi
 import '../../helpers/pump.dart';
 
 class _InMemoryOnboardingRepo implements CandidateOnboardingRepository {
+  @override
+  Future<({int currentStep, Map<String, dynamic> stepData, bool isSubmitted})?> loadDraft() async => null;
+
+  @override
+  Future<void> saveDraft({
+    required int currentStep,
+    required Map<String, dynamic> stepData,
+    bool isSubmitted = false,
+  }) async {}
   final submittedForms = <(int, int, Map<String, String>)>[];
 
   @override

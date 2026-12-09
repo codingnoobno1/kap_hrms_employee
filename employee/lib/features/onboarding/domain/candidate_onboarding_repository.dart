@@ -21,4 +21,14 @@ abstract class CandidateOnboardingRepository {
     required String fileName,
     required Uint8List bytes,
   });
+
+  /// Loads saved 9-step wizard draft (`GET api/candidate/v1/onboarding/draft`) for cross-device resume.
+  Future<({int currentStep, Map<String, dynamic> stepData, bool isSubmitted})?> loadDraft();
+
+  /// Saves current 9-step wizard draft (`PUT api/candidate/v1/onboarding/draft`).
+  Future<void> saveDraft({
+    required int currentStep,
+    required Map<String, dynamic> stepData,
+    bool isSubmitted = false,
+  });
 }

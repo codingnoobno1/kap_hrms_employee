@@ -80,12 +80,15 @@ class OnboardingWizardCubit extends Cubit<OnboardingWizardState> {
     emit(state.copyWith(loading: true, clearError: true));
     try {
       final data = await _repository.load();
+      final draft = await _repository.loadDraft();
       final done = _inferCompletedSteps(data);
+      final resumeStep = draft != null ? (draft.currentStep - 1).clamp(0, 8) : state.step;
       emit(state.copyWith(
         loading: false,
         data: data,
+        step: resumeStep,
         completedSteps: done,
-        submitted: data.stage.toLowerCase() == 'completed',
+        submitted: (draft?.isSubmitted ?? false) || data.stage.toLowerCase() == 'completed',
       ));
     } on AppException catch (e) {
       emit(state.copyWith(loading: false, error: e.message));
@@ -117,6 +120,12 @@ class OnboardingWizardCubit extends Cubit<OnboardingWizardState> {
           values: merged,
         );
       }
+      final nextStep1Based = advance ? (stepIndex + 2).clamp(1, 9) : (stepIndex + 1).clamp(1, 9);
+      await _repository.saveDraft(
+        currentStep: nextStep1Based,
+        stepData: {'taskCode': taskCode, ...values},
+        isSubmitted: stepIndex >= 8,
+      );
       final refreshed = await _safeReload();
       final done = {...state.completedSteps, stepIndex};
       emit(state.copyWith(

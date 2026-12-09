@@ -665,6 +665,15 @@ class _FakeRecruitment implements RecruitmentRepository {
 
 class _FakeCandidateOnboarding implements CandidateOnboardingRepository {
   @override
+  Future<({int currentStep, Map<String, dynamic> stepData, bool isSubmitted})?> loadDraft() async => null;
+
+  @override
+  Future<void> saveDraft({
+    required int currentStep,
+    required Map<String, dynamic> stepData,
+    bool isSubmitted = false,
+  }) async {}
+  @override
   Future<CandidateOnboardingData> load() async => const CandidateOnboardingData(
         onboardingId: 1,
         candidateName: 'Amit Patel',

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -61,6 +62,50 @@ class CandidateOnboardingRepositoryImpl implements CandidateOnboardingRepository
       'api/candidate/v1/onboarding/$onboardingId/documents/${Uri.encodeComponent(categoryCode)}',
       formData,
     );
+  }
+
+  @override
+  Future<({int currentStep, Map<String, dynamic> stepData, bool isSubmitted})?> loadDraft() async {
+    try {
+      final json = await _api.getObject('api/candidate/v1/onboarding/draft');
+      final step = json.integer('currentStep');
+      if (step <= 0) return null;
+      final rawJson = json.string('stepDataJson', '{}');
+      Map<String, dynamic> parsed = const {};
+      try {
+        final decoded = jsonDecode(rawJson);
+        if (decoded is Map<String, dynamic>) parsed = decoded;
+      } on Object {
+        // Ignore malformed draft JSON.
+      }
+      return (
+        currentStep: step.clamp(1, 9),
+        stepData: parsed,
+        isSubmitted: json.boolean('isSubmitted'),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveDraft({
+    required int currentStep,
+    required Map<String, dynamic> stepData,
+    bool isSubmitted = false,
+  }) async {
+    try {
+      await _api.put(
+        'api/candidate/v1/onboarding/draft',
+        body: {
+          'currentStep': currentStep.clamp(1, 9),
+          'stepDataJson': jsonEncode(stepData),
+          'isSubmitted': isSubmitted,
+        },
+      );
+    } on Object {
+      // Non-blocking draft persistence so form submission never fails if draft endpoint is unavailable.
+    }
   }
 
   static CandidateOnboardingData _parseOnboarding(
