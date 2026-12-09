@@ -381,6 +381,7 @@ class InterviewInvite extends Equatable {
 
 enum ApplicationDecision {
   shortlist('shortlist', 'Shortlist'),
+  accept('approve', 'Accept & Send App'),
   reject('reject', 'Reject');
 
   const ApplicationDecision(this.key, this.label);

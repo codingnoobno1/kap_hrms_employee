@@ -666,7 +666,7 @@ class _ApplicantManageCardState extends State<_ApplicantManageCard> {
                   Expanded(
                     child: _CardActionButton(
                       icon: Icons.event_available_outlined,
-                      label: 'Invite Interview',
+                      label: 'Send Interview',
                       color: HrStatusColors.amberAction,
                       onTap: _busy
                           ? null

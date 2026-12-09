@@ -392,19 +392,34 @@ class _ApplicantDetailBody extends StatelessWidget {
               ),
             ] else if (a.isShortlisted) ...[
               const SizedBox(height: AppSpacing.xl),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: palette.accent),
-                  icon: const Icon(Icons.mark_email_read_outlined),
-                  label: const Text('Resend Onboarding Email & Credentials'),
-                  onPressed: () => _decide(
-                    context,
-                    cubit,
-                    ApplicationDecision.shortlist,
-                    customReason: 'Re-sent branded onboarding email & credentials from HR App',
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: HrStatusColors.amberAction),
+                      icon: const Icon(Icons.event_available_outlined, size: 18),
+                      label: const Text('Send Interview'),
+                      onPressed: () async {
+                        final sent = await showInviteInterviewSheet(context, a);
+                        if (sent == true && context.mounted) Navigator.of(context).pop(true);
+                      },
+                    ),
                   ),
-                ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: HrStatusColors.shortlisted),
+                      icon: const Icon(Icons.verified_user_outlined, size: 18),
+                      label: const Text('Accept & Send App'),
+                      onPressed: () => _decide(
+                        context,
+                        cubit,
+                        ApplicationDecision.accept,
+                        customReason: 'Accepted after interview — sending Android App onboarding email',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: AppSpacing.xl),
@@ -528,10 +543,11 @@ class _DecisionReasonDialogState extends State<_DecisionReasonDialog> {
   }
 }
 
-/// "Invite Interview" sheet ported from `hrms/invite_interview_sheet.dart`.
+/// "Schedule Interview" modal matching Figma (`00:20–00:23`):
+/// Round, Date, Time, Mode, Meeting Link / Location, Email/SMS/CC/ICS checkboxes & Send Invite.
 Future<bool?> showInviteInterviewSheet(BuildContext context, ApplicationItem application) => showAppSheet<bool>(
       context,
-      title: 'Invite to Interview',
+      title: 'Schedule Interview',
       child: BlocProvider(
         create: (_) => InviteInterviewCubit(sl()),
         child: _InviteInterviewForm(application: application),
@@ -548,17 +564,27 @@ class _InviteInterviewForm extends StatefulWidget {
 }
 
 class _InviteInterviewFormState extends State<_InviteInterviewForm> {
-  final _round = TextEditingController(text: 'Round 1 - Screening');
+  static const _roundOptions = <String>[
+    'HR Screening',
+    'Technical Round',
+    'Manager Round',
+    'Final Round',
+  ];
+
+  String _round = 'HR Screening';
   final _place = TextEditingController();
   final _notes = TextEditingController();
   late DateTime _start = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day + 1, 10);
   int _duration = 60;
   String _mode = 'Online';
-  bool _notify = true;
+  bool _sendEmail = true;
+  bool _sendSms = false;
+  bool _ccInterviewer = true;
+  bool _sendCalendar = false;
+  bool _confirmed = true;
 
   @override
   void dispose() {
-    _round.dispose();
     _place.dispose();
     _notes.dispose();
     super.dispose();
@@ -582,14 +608,22 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
 
   void _send() {
     FocusScope.of(context).unfocus();
+    if (!_confirmed) {
+      AppSnackbar.error(context, 'Please confirm all interview details before sending the invite.');
+      return;
+    }
+    if (_mode == 'Online' && _place.text.trim().isEmpty) {
+      AppSnackbar.error(context, 'Enter a video meeting link (e.g. Google Meet / Teams / Zoom).');
+      return;
+    }
     context.read<InviteInterviewCubit>().send(InterviewInvite(
           applicationId: widget.application.id,
-          roundCode: _round.text.trim(),
+          roundCode: _round,
           startsAt: _start,
           durationMinutes: _duration,
           mode: _mode,
           locationOrLink: _place.text.trim().isEmpty ? null : _place.text.trim(),
-          notifyCandidate: _notify,
+          notifyCandidate: _sendEmail || _sendSms,
           instructions: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         ));
   }
@@ -597,10 +631,11 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
     return BlocConsumer<InviteInterviewCubit, InviteState>(
       listener: (context, state) {
         if (state.status == InviteStatus.sent) {
-          AppSnackbar.success(context, state.message ?? 'Interview scheduled.');
+          AppSnackbar.success(context, state.message ?? 'Interview invite emailed to candidate.');
           Navigator.of(context).pop(true);
         }
       },
@@ -611,9 +646,19 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.sm, AppSpacing.page, AppSpacing.xl),
           children: [
-            Text('${widget.application.candidate.displayName} · ${widget.application.jobTitle}', style: theme.textTheme.bodyMedium),
+            Text(
+              '${widget.application.candidate.displayName} · ${widget.application.jobTitle}',
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _round, label: 'Round', enabled: !busy, textInputAction: TextInputAction.next),
+            Text('Interview Details', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _round,
+              decoration: const InputDecoration(labelText: 'Interview Round'),
+              items: [for (final r in _roundOptions) DropdownMenuItem(value: r, child: Text(r))],
+              onChanged: busy ? null : (v) => setState(() => _round = v ?? _round),
+            ),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
@@ -621,7 +666,7 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
                   child: InkWell(
                     onTap: busy ? null : _pickDate,
                     child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Date', prefixIcon: Icon(Icons.calendar_month_outlined)),
+                      decoration: const InputDecoration(labelText: 'Interview Date', prefixIcon: Icon(Icons.calendar_month_outlined)),
                       child: Text(Fmt.date(_start)),
                     ),
                   ),
@@ -631,7 +676,7 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
                   child: InkWell(
                     onTap: busy ? null : _pickTime,
                     child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Time', prefixIcon: Icon(Icons.schedule_rounded)),
+                      decoration: const InputDecoration(labelText: 'Interview Time', prefixIcon: Icon(Icons.schedule_rounded)),
                       child: Text(Fmt.time(_start)),
                     ),
                   ),
@@ -639,34 +684,89 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<int>(
-              initialValue: _duration,
-              decoration: const InputDecoration(labelText: 'Duration'),
-              items: [for (final m in const [30, 45, 60, 90, 120]) DropdownMenuItem(value: m, child: Text('$m minutes'))],
-              onChanged: busy ? null : (v) => setState(() => _duration = v ?? 60),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'Online', label: Text('Online'), icon: Icon(Icons.videocam_outlined)),
-                ButtonSegment(value: 'InPerson', label: Text('In person'), icon: Icon(Icons.place_outlined)),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _mode,
+                    decoration: const InputDecoration(labelText: 'Interview Mode'),
+                    items: const [
+                      DropdownMenuItem(value: 'Online', child: Text('Video Call (Online)')),
+                      DropdownMenuItem(value: 'InPerson', child: Text('In-Person')),
+                      DropdownMenuItem(value: 'Phone', child: Text('Phone')),
+                    ],
+                    onChanged: busy ? null : (v) => setState(() => _mode = v ?? 'Online'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: DropdownButtonFormField<int>(
+                    initialValue: _duration,
+                    decoration: const InputDecoration(labelText: 'Duration'),
+                    items: [for (final m in const [30, 45, 60, 90]) DropdownMenuItem(value: m, child: Text('$m min'))],
+                    onChanged: busy ? null : (v) => setState(() => _duration = v ?? 60),
+                  ),
+                ),
               ],
-              selected: {_mode},
-              onSelectionChanged: busy ? null : (s) => setState(() => _mode = s.first),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               controller: _place,
-              label: _mode == 'Online' ? 'Meeting link (optional)' : 'Location',
+              label: _mode == 'Online' ? 'Meeting Link*' : 'Location / Store Address',
+              hint: _mode == 'Online' ? 'https://meet.google.com/...' : 'Kapsons Head Office / Store',
               enabled: !busy,
             ),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(controller: _notes, label: 'Instructions (optional)', maxLines: 3, enabled: !busy),
-            SwitchListTile(
+            AppTextField(controller: _notes, label: 'Notes / Instructions (optional)', maxLines: 2, enabled: !busy),
+            const SizedBox(height: AppSpacing.sm),
+            CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Notify the candidate'),
-              value: _notify,
-              onChanged: busy ? null : (v) => setState(() => _notify = v),
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Send Email to Applicant'),
+              value: _sendEmail,
+              onChanged: busy ? null : (v) => setState(() => _sendEmail = v ?? true),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Send SMS Reminder'),
+              value: _sendSms,
+              onChanged: busy ? null : (v) => setState(() => _sendSms = v ?? false),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('CC to Interviewer'),
+              value: _ccInterviewer,
+              onChanged: busy ? null : (v) => setState(() => _ccInterviewer = v ?? true),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('Send Calendar Invite (ICS)'),
+              value: _sendCalendar,
+              onChanged: busy ? null : (v) => setState(() => _sendCalendar = v ?? false),
+            ),
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: palette.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: CheckboxListTile(
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text(
+                  'I confirm all interview details are correct and the applicant will be notified.',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _confirmed,
+                onChanged: busy ? null : (v) => setState(() => _confirmed = v ?? false),
+              ),
             ),
             if (state.status == InviteStatus.failure && state.message != null) ...[
               Text(state.message!, style: TextStyle(color: theme.colorScheme.error)),
@@ -674,7 +774,20 @@ class _InviteInterviewFormState extends State<_InviteInterviewForm> {
               const SizedBox(height: AppSpacing.sm),
             ],
             const SizedBox(height: AppSpacing.sm),
-            AppPrimaryButton(label: 'Send invite', icon: Icons.send_rounded, loading: busy, onPressed: _send),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: busy ? null : () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: AppPrimaryButton(label: 'Send Invite', icon: Icons.send_rounded, loading: busy, onPressed: _send),
+                ),
+              ],
+            ),
           ],
         );
       },
