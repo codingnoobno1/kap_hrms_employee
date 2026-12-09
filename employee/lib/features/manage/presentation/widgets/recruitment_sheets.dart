@@ -819,22 +819,32 @@ class _ShortlistApplicantFormState extends State<_ShortlistApplicantForm> {
       return;
     }
     setState(() => _busy = true);
-    final parts = <String>[
-      'Next Round: $_nextRound ($_mode)',
-      if (_expectedDate != null)
-        'Expected: ${DateFormat('dd-MM-yyyy').format(_expectedDate!)}${_tentativeTime != null ? ' ${_tentativeTime!.format(context)}' : ''}',
-      if (_strengths.text.trim().isNotEmpty) 'Strengths: ${_strengths.text.trim()}',
-      if (_areas.text.trim().isNotEmpty) 'Focus Areas: ${_areas.text.trim()}',
-      if (_panelMembers.isNotEmpty) 'Panel: ${_panelMembers.map((e) => e.displayName).join(', ')}',
-      if (_assignedHr != null) 'HR Manager: ${_assignedHr!.displayName}',
-      'Priority: $_priority | Notify: $_notifyMethod',
-      if (_notes.text.trim().isNotEmpty) 'Notes: ${_notes.text.trim()}',
-    ];
+    DateTime? expectedUtc;
+    if (_expectedDate != null) {
+      final h = _tentativeTime?.hour ?? 10;
+      final m = _tentativeTime?.minute ?? 0;
+      expectedUtc = DateTime(_expectedDate!.year, _expectedDate!.month, _expectedDate!.day, h, m).toUtc();
+    }
+    final assignedHrId = _assignedHr == null ? null : int.tryParse(_assignedHr!.id);
+    final summaryReason = _notes.text.trim().isNotEmpty
+        ? _notes.text.trim()
+        : 'Shortlisted for $_nextRound ($_mode)';
     try {
       final result = await sl<RecruitmentRepository>().decide(
         widget.application.id,
         ApplicationDecision.shortlist,
-        parts.join(' · '),
+        summaryReason,
+        structuredFields: {
+          if (_strengths.text.trim().isNotEmpty) 'keyStrengths': _strengths.text.trim(),
+          if (_areas.text.trim().isNotEmpty) 'areasToAssess': _areas.text.trim(),
+          'nextRoundType': _nextRound,
+          if (expectedUtc != null) 'expectedInterviewUtc': expectedUtc.toIso8601String(),
+          'interviewMode': _mode,
+          'notificationMethod': _notifyMethod,
+          if (assignedHrId != null) 'assignedHrEmployeeId': assignedHrId,
+          'priorityLevel': _priority,
+          if (_notes.text.trim().isNotEmpty) 'internalRemarks': _notes.text.trim(),
+        },
       );
       if (!mounted) return;
       AppSnackbar.success(

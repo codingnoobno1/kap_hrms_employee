@@ -203,7 +203,12 @@ class RecruitmentRepositoryImpl implements RecruitmentRepository {
   }
 
   @override
-  Future<DecisionResult> decide(String applicationId, ApplicationDecision decision, String reason) async {
+  Future<DecisionResult> decide(
+    String applicationId,
+    ApplicationDecision decision,
+    String reason, {
+    Map<String, dynamic>? structuredFields,
+  }) async {
     final id = Uri.encodeComponent(applicationId);
     String? rowVersion;
     try {
@@ -218,6 +223,7 @@ class RecruitmentRepositoryImpl implements RecruitmentRepository {
       'reason': reason,
       'notifyCandidate': true,
       if (rowVersion != null && rowVersion.isNotEmpty) 'rowVersion': rowVersion,
+      if (structuredFields != null) ...structuredFields,
     });
 
     final details = json.objectOrNull('details');

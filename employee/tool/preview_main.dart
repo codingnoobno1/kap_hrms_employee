@@ -636,7 +636,12 @@ class _FakeRecruitment implements RecruitmentRepository {
   }
 
   @override
-  Future<DecisionResult> decide(String applicationId, ApplicationDecision decision, String reason) async {
+  Future<DecisionResult> decide(
+    String applicationId,
+    ApplicationDecision decision,
+    String reason, {
+    Map<String, dynamic>? structuredFields,
+  }) async {
     await Future<void>.delayed(_delay);
     if (decision == ApplicationDecision.shortlist) {
       return const DecisionResult(

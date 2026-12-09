@@ -23,8 +23,14 @@ abstract class RecruitmentRepository {
   Future<ApplicationDetail> getApplication(String id);
 
   /// `POST recruitment/applications/{id}/decision`
-  /// When shortlisting, starts candidate onboarding and returns temporary credentials in [DecisionResult.credentials].
-  Future<DecisionResult> decide(String applicationId, ApplicationDecision decision, String reason);
+  /// Persists structured feedback into `recruitment.ApplicationFeedbackRecords` and, on accept/approve,
+  /// creates a formal `recruitment.OnboardingOffers` row + onboarding credentials.
+  Future<DecisionResult> decide(
+    String applicationId,
+    ApplicationDecision decision,
+    String reason, {
+    Map<String, dynamic>? structuredFields,
+  });
 
   /// `POST recruitment/interviews`
   Future<void> scheduleInterview(InterviewInvite invite, {String? idempotencyKey});
